@@ -1,7 +1,7 @@
 {
   "name": "atlas-launcher",
   "productName": "Atlas Launcher",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Desktop launcher for Atlas Server: installs the latest release, runs it, and lists every URL from its logs.",
   "author": {
     "name": "Deniz-1114",
@@ -31,7 +31,7 @@
   "build": {
     "appId": "dev.atlas.launcher",
     "productName": "Atlas Launcher",
-    "copyright": "Copyright \u00a9 2026 Deniz-1114",
+    "copyright": "Copyright © 2026 Deniz-1114",
     "directories": {
       "output": "release",
       "buildResources": "build"
