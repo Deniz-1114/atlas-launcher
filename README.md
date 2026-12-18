@@ -14,12 +14,12 @@ It fetches the newest `atlas-server` release for your platform from GitHub, veri
 ┌──────────────────────────────────────────────────────────────┐
 │  ATLAS  Launcher                       ● Server online       │
 ├────┬─────────────────────────────────────────────────────────┤
-│    │  Atlas Server                                           │
-│ ▦  │  Your library is live.                                  │
-│ 🔗 │  http://127.0.0.1:8085/        [Open web UI]            │
-│ ≡  │                                                         │
-│    │  Endpoints 12  Library 42   Live TV 487   Providers 13  │
-│ ⚙  │  Web UI · WebDAV · VLC playlist · Live TV · EPG …       │
+│    │  Overview                                               │
+│ ▦  │  Online   18 endpoints   42 library   487 live          │
+│ 🔗 │  ┌ Atlas Server ─────────────────────────────────────┐  │
+│ ≡  │  │ Atlas Server is running  http://127.0.0.1:8085/   │  │
+│    │  │ [Stop] [Restart] [Open web UI]                    │  │
+│ ⚙  │  └───────────────────────────────────────────────────┘  │
 └────┴─────────────────────────────────────────────────────────┘
 ```
 

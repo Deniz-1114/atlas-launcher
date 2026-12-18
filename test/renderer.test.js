@@ -54,7 +54,8 @@ test('renderer renders the dashboard, endpoints, logs, settings and wizard', asy
     assert.ok(await waitFor(() => window.document.querySelector('#dashboard-view')), 'dashboard renders');
     const dashboardText = window.document.querySelector('#dashboard-view').textContent;
     assert.match(dashboardText, /Atlas Server/);
-    assert.match(dashboardText, /Your library is live/);
+    assert.match(dashboardText, /Atlas Server is running/);
+    assert.match(dashboardText, /View all/);
     assert.match(dashboardText, /Web UI/);
 
     // Endpoints view

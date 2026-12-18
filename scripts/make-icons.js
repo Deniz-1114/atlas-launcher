@@ -12,39 +12,39 @@ const buildDir = path.join(root, 'build');
 const svg = `
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#0d1c29"/>
-      <stop offset="0.55" stop-color="#08121c"/>
-      <stop offset="1" stop-color="#050a10"/>
+    <linearGradient id="bg" x1="180" y1="80" x2="844" y2="960" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#12203a"/>
+      <stop offset="0.6" stop-color="#0a101d"/>
+      <stop offset="1" stop-color="#070c16"/>
     </linearGradient>
-    <linearGradient id="mark" x1="250" y1="208" x2="790" y2="816" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6cf8c9"/>
-      <stop offset="0.5" stop-color="#3ee8ad"/>
-      <stop offset="1" stop-color="#38bdf8"/>
+    <linearGradient id="sun" x1="512" y1="300" x2="512" y2="660" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffd9b8"/>
+      <stop offset="0.55" stop-color="#f59879"/>
+      <stop offset="1" stop-color="#e36f52"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop stop-color="#3ee8ad" stop-opacity="0.28"/>
-      <stop offset="0.55" stop-color="#38bdf8" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop stop-color="#f59879" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#f59879" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#f59879" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="edge" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#9db4c9" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#9db4c9" stop-opacity="0.08"/>
+      <stop stop-color="#9db4c9" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#9db4c9" stop-opacity="0.06"/>
     </linearGradient>
   </defs>
 
   <rect x="24" y="24" width="976" height="976" rx="232" fill="url(#bg)"/>
   <rect x="24.5" y="24.5" width="975" height="975" rx="231.5" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
-  <circle cx="512" cy="520" r="400" fill="url(#glow)"/>
+  <circle cx="512" cy="488" r="340" fill="url(#glow)"/>
+  <circle cx="512" cy="480" r="176" fill="url(#sun)"/>
 
-  <g fill="none" stroke="url(#mark)" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M512 196 790 357v310L512 828 234 667V357L512 196Z" stroke-width="34"/>
-    <circle cx="512" cy="512" r="152" stroke-width="26"/>
-    <path d="M360 512h304M512 360c82 86 82 218 0 304M512 360c-82 86-82 218 0 304" stroke-width="19" opacity="0.8"/>
+  <rect x="196" y="650" width="632" height="6" rx="3" fill="#ffe1d0"/>
+  <g fill="none" stroke="#7dd3fc" stroke-linecap="round">
+    <path d="M300 702h424" stroke-width="5" opacity="0.55"/>
+    <path d="M356 744h312" stroke-width="5" opacity="0.36"/>
+    <path d="M412 786h200" stroke-width="5" opacity="0.22"/>
+    <path d="M462 826h100" stroke-width="4" opacity="0.14"/>
   </g>
-
-  <circle cx="794" cy="266" r="54" fill="#3ee8ad"/>
-  <circle cx="794" cy="266" r="88" fill="none" stroke="#3ee8ad" stroke-opacity="0.28" stroke-width="3"/>
 </svg>`;
 
 async function main() {
