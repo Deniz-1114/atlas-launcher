@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="0; url=./renderer/" />
+    <title>Atlas Launcher preview</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        background: #060a11;
+        color: #8b9db6;
+        font: 14px/1.6 "Segoe UI", system-ui, sans-serif;
+      }
+      a {
+        color: #3ee8ad;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      location.replace(`./renderer/${location.search}${location.hash}`);
+    </script>
+    <p>Opening the Atlas Launcher preview… <a href="./renderer/">Continue</a></p>
+  </body>
+</html>
