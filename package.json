@@ -1,0 +1,127 @@
+{
+  "name": "atlas-launcher",
+  "productName": "Atlas Launcher",
+  "version": "1.0.0",
+  "description": "Desktop launcher for Atlas Server: installs the latest release, runs it, and lists every URL from its logs.",
+  "author": {
+    "name": "Deniz-1114",
+    "email": "Deniz-1114@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node --test",
+    "preview": "python3 -m http.server 4173 --bind 0.0.0.0",
+    "icons": "node scripts/make-icons.js",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "happy-dom": "^21.0.4",
+    "sharp": "^0.33.5"
+  },
+  "build": {
+    "appId": "dev.atlas.launcher",
+    "productName": "Atlas Launcher",
+    "copyright": "Copyright \u00a9 2026 Deniz-1114",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "shared/**/*",
+      "build/icon.png",
+      "LICENSE",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Atlas-Launcher-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Atlas Launcher",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "artifactName": "Atlas-Launcher-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "synopsis": "Launcher for Atlas Server",
+      "artifactName": "Atlas-Launcher-${version}-${arch}.${ext}",
+      "maintainer": "Deniz-1114 <Deniz-1114@users.noreply.github.com>"
+    }
+  },
+  "homepage": "https://github.com/Deniz-1114/atlas-launcher",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Deniz-1114/atlas-launcher.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Deniz-1114/atlas-launcher/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "atlas",
+    "launcher",
+    "electron",
+    "media-server",
+    "webdav",
+    "stremio"
+  ]
+}

@@ -1,0 +1,45 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const listeners = new Set();
+
+ipcRenderer.on('atlas:event', (_event, payload) => {
+  for (const listener of listeners) {
+    try {
+      listener(payload);
+    } catch {
+      // A renderer listener must never break the bridge.
+    }
+  }
+});
+
+contextBridge.exposeInMainWorld('atlas', {
+  native: true,
+  platform: process.platform,
+  arch: process.arch,
+  getSnapshot: () => ipcRenderer.invoke('app:snapshot'),
+  onEvent: (callback) => {
+    listeners.add(callback);
+    return () => listeners.delete(callback);
+  },
+  completeSetup: (payload) => ipcRenderer.invoke('setup:complete', payload),
+  saveSettings: (patch, options) => ipcRenderer.invoke('settings:save', { patch, ...options }),
+  startServer: () => ipcRenderer.invoke('server:start'),
+  stopServer: () => ipcRenderer.invoke('server:stop'),
+  restartServer: () => ipcRenderer.invoke('server:restart'),
+  checkServerUpdate: () => ipcRenderer.invoke('server:checkUpdate'),
+  installServerUpdate: () => ipcRenderer.invoke('server:installUpdate'),
+  checkLauncherUpdate: () => ipcRenderer.invoke('server:checkLauncherUpdate'),
+  getLogs: () => ipcRenderer.invoke('logs:get'),
+  clearLogs: () => ipcRenderer.invoke('logs:clear'),
+  exportLogs: () => ipcRenderer.invoke('logs:export'),
+  revealLogFile: () => ipcRenderer.invoke('logs:reveal'),
+  pickDirectory: () => ipcRenderer.invoke('dialog:pickDirectory'),
+  openDataDir: () => ipcRenderer.invoke('dialog:openDataDir'),
+  copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  checkPort: (port) => ipcRenderer.invoke('port:check', port),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggleMaximize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  quit: () => ipcRenderer.invoke('app:quit'),
+});
