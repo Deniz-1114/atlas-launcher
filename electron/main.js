@@ -133,7 +133,7 @@ function createWindow() {
     minHeight: 680,
     show: false,
     title: 'Atlas Launcher',
-    backgroundColor: '#070b12',
+    backgroundColor: '#0a101d',
     icon: iconPath,
     autoHideMenuBar: true,
     ...(process.platform === 'darwin'
@@ -145,9 +145,9 @@ function createWindow() {
         ? {
             titleBarStyle: 'hidden',
             titleBarOverlay: {
-              color: '#070b12',
-              symbolColor: '#93a4bd',
-              height: 56,
+              color: '#0a101d',
+              symbolColor: '#9fb0c4',
+              height: 64,
             },
           }
         : { frame: false }),

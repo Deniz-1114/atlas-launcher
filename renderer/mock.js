@@ -65,7 +65,7 @@ const HEALTH = {
   version: '1.2.1',
   tls_enabled: false,
   admin_token_required: false,
-  provider_count: 13,
+  provider_count: 8,
   library_count: 42,
   live_channels_count: 487,
   extra_backups_count: 9,
@@ -83,8 +83,14 @@ const HEALTH = {
   web_ui_url: `http://${LAN_IP}:${PORT}/`,
   lan: { primary_ip: LAN_IP, primary_url: `http://${LAN_IP}:${PORT}`, all_ips: [LAN_IP] },
   providers: [
-    { id: 'netflix', name: 'Netflix', dav: `http://${LAN_IP}:${PORT}/dav/Netflix/` },
-    { id: 'disney', name: 'Disney+', dav: `http://${LAN_IP}:${PORT}/dav/Disney%2B/` },
+    { id: 'dizibak', name: 'DiziBak', dav: `http://${LAN_IP}:${PORT}/dav/DiziBak/` },
+    { id: 'dizimom', name: 'DiziMom', dav: `http://${LAN_IP}:${PORT}/dav/DiziMom/` },
+    { id: 'filmmodu', name: 'FilmModu', dav: `http://${LAN_IP}:${PORT}/dav/FilmModu/` },
+    { id: 'hdfilmcehennemi', name: 'HDFilmCehennemi', dav: `http://${LAN_IP}:${PORT}/dav/HDFilmCehennemi/` },
+    { id: 'puhutv', name: 'PuhuTV', dav: `http://${LAN_IP}:${PORT}/dav/PuhuTV/` },
+    { id: 'tvdiziler', name: 'TvDiziler', dav: `http://${LAN_IP}:${PORT}/dav/TvDiziler/` },
+    { id: 'vidlink', name: 'VidLink', dav: `http://${LAN_IP}:${PORT}/dav/VidLink/` },
+    { id: 'yabancidizi', name: 'YabanciDizi', dav: `http://${LAN_IP}:${PORT}/dav/YabanciDizi/` },
   ],
 };
 
@@ -108,7 +114,7 @@ function makeLogs() {
     `Local Media Playlist: http://${LAN_IP}:8085/media.m3u`,
     `Internet Radio M3U:   http://${LAN_IP}:8085/radio.m3u`,
     `XMLTV EPG Guide:      http://${LAN_IP}:8085/guide.xml.gz`,
-    'Registered Providers: 13',
+    'Registered Providers: 8',
     'Library Items Count:  42',
     'Live TV Channels:     487 (base: 460, +18 extra, +9 backup mirrors)',
     '================================================================',
@@ -251,7 +257,7 @@ function createPreviewBridge() {
       '[REQ] GET /api/home -> 200 (9.4ms) Range="" UA="Mozilla/5.0 (Macintosh)"',
       '[REQ] GET /live/stream?id=tv:Nova.bg -> 200 (21.5ms) Range="" UA="Infuse/7.8"',
       '[REQ] GET /stream/series/1399:1:1 -> 200 (41.9ms) Range="bytes=0-" UA="VLC/3.0.21"',
-      '[REQ] PROPFIND /dav/Netflix/ -> 207 (4.8ms) Range="" UA="WebDAVFS/3.14"',
+      '[REQ] PROPFIND /dav/DiziBak/ -> 207 (4.8ms) Range="" UA="WebDAVFS/3.14"',
       '[REQ] GET /radio.m3u -> 200 (2.1ms) Range="" UA="VLC/3.0.21"',
       '[INFO] EPG refresh complete (2 feeds, 19,402 programmes)',
     ];

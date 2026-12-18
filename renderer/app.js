@@ -349,16 +349,16 @@ function renderDashboard(force = false) {
 
   const headline =
     s.status === 'running'
-      ? 'Your library is live.'
+      ? 'Atlas Server is running'
       : s.status === 'crashed'
-        ? 'The server stopped on its own.'
+        ? 'Server stopped unexpectedly'
         : s.status === 'error'
-          ? 'Atlas needs a hand.'
+          ? 'Server failed to start'
           : s.status === 'starting' || s.status === 'preparing'
-            ? 'Bringing Atlas online…'
+            ? 'Starting Atlas Server'
             : s.status === 'stopping'
-              ? 'Shutting down safely…'
-              : 'Server is parked.';
+              ? 'Stopping Atlas Server'
+              : 'Atlas Server is stopped';
 
   const endpointCount = urls.length
     ? `${urls.length} endpoint${urls.length === 1 ? '' : 's'}`
@@ -452,22 +452,82 @@ function renderDashboard(force = false) {
       </div>`);
   }
 
-  const heroButtons = running
-    ? `<button class="btn" data-action="stop"><span>${svg('stop')}</span>Stop</button>
-       <button class="btn" data-action="restart"><span>${svg('restart')}</span>Restart</button>
-       <button class="btn btn-primary" data-action="open-local"><span>${svg('external')}</span>Open web UI</button>`
+  const serverActions = running
+    ? `<button class="btn" data-action="stop">${svg('stop')}Stop</button>
+       <button class="btn" data-action="restart">${svg('restart')}Restart</button>
+       <button class="btn btn-primary" data-action="open-local">${svg('external')}Open web UI</button>`
     : isBusy()
       ? `<button class="btn" disabled><span class="spinner" style="width:14px;height:14px;border-width:2px"></span>${esc(meta.label)}</button>`
-      : `<button class="btn btn-primary" data-action="start"><span>${svg('play')}</span>Start server</button>
-         ${
-           lanUrl
-             ? `<button class="btn" data-action="open-lan"><span>${svg('wifi')}</span>Open LAN UI</button>`
-             : ''
-         }`;
+      : `<button class="btn btn-primary" data-action="start">${svg('play')}Start server</button>`;
 
   const endpointRows = urls.slice(0, 5).map((entry) => endpointRow(entry, true)).join('');
-
   const activity = state.logs.slice(-8);
+  const endpointTotal = urls.length || 0;
+
+  const overviewStats = [
+    {
+      label: 'Server status',
+      value: esc(meta.label),
+      icon: 'server',
+      tone: running ? 'success' : s.status === 'error' || s.status === 'crashed' ? 'error' : 'muted',
+      action: running ? 'view-logs' : 'start',
+    },
+    { label: 'Endpoints', value: endpointTotal || '—', icon: 'link', tone: 'primary', action: 'view-urls' },
+    {
+      label: 'Library',
+      value: health.library_count ?? '—',
+      icon: 'film',
+      tone: 'gold',
+      action: 'view-urls',
+    },
+    {
+      label: 'Live TV',
+      value: health.live_channels_count ?? '—',
+      icon: 'tv',
+      tone: 'sky',
+      action: 'view-urls',
+    },
+    {
+      label: 'Providers',
+      value: health.provider_count ?? '—',
+      icon: 'database',
+      tone: 'violet',
+      action: 'view-urls',
+    },
+  ]
+    .map(
+      (item) => `
+      <button class="overview-stat" data-action="${item.action}" type="button">
+        <span class="overview-stat-icon is-${item.tone}">${svg(item.icon)}</span>
+        <span class="overview-stat-copy">
+          <span class="overview-stat-value">${item.value}</span>
+          <span class="overview-stat-label">${item.label}</span>
+        </span>
+      </button>`,
+    )
+    .join('');
+
+  const serverLinks = `
+    <div class="server-link">
+      <span class="server-link-icon">${svg('globe')}</span>
+      <div class="server-link-body">
+        <span class="server-link-label">Web UI · this PC</span>
+        <code>${esc(localUrl)}</code>
+      </div>
+      <button class="icon-btn" data-open="${esc(localUrl)}" title="Open web UI" aria-label="Open web UI" ${running ? '' : 'disabled'}>${svg('external')}</button>
+    </div>
+    ${
+      lanUrl
+        ? `<div class="server-link">
+            <span class="server-link-icon is-sky">${svg('wifi')}</span>
+            <div class="server-link-body">
+              <span class="server-link-label">Web UI · local network</span>
+              <code>${esc(lanUrl)}</code>
+            </div>
+            <button class="icon-btn" data-open="${esc(lanUrl)}" title="Open LAN UI" aria-label="Open LAN UI" ${running ? '' : 'disabled'}>${svg('external')}</button>
+          </div>`
+        : ''
+    }`;
 
   const main = $('#main');
   main.innerHTML = `
@@ -475,70 +535,44 @@ function renderDashboard(force = false) {
       ${banners.join('')}
       <div class="view-head">
         <div>
-          <p class="eyebrow">Self-hosted media server</p>
-          <h1>Atlas Server</h1>
-          <p class="sub">The newest release, fetched and verified by the launcher. Every URL the server prints lands here.</p>
+          <p class="eyebrow">Atlas Server</p>
+          <h1>Overview</h1>
+          <p class="sub">Server status, endpoints and recent activity. Every URL the server prints is collected below.</p>
         </div>
         <div class="head-actions">
           <button class="btn" data-action="check-update">${svg('refresh')}Check for updates</button>
         </div>
       </div>
 
-      <section class="hero">
-        <div class="hero-main">
-          <span class="status-pill ${meta.pill}"><span class="dot ${meta.dot}"></span>${esc(meta.label)}</span>
-          <h2>${esc(headline)}</h2>
-          <p class="hero-copy">${esc(copy)}</p>
-          <div class="hero-meta">
-            <span class="chip chip-version">${snap().installed?.version ? `v${esc(snap().installed.version)}` : 'no build yet'}</span>
-            <span class="chip">Port ${esc(settings().port)}</span>
-            <span class="chip">${settings().host === '0.0.0.0' ? 'LAN enabled' : 'This PC only'}</span>
-            ${running ? `<span class="chip"><span class="dot is-running" style="width:5px;height:5px"></span><span data-uptime>up ${formatDuration(uptime())}</span></span>` : ''}
-            ${health.provider_count ? `<span class="chip">${health.provider_count} providers</span>` : ''}
-          </div>
-          <div class="hero-actions">${heroButtons}</div>
-        </div>
-        <div class="hero-visual">
-          <div class="orbit" data-state="${esc(s.status)}" aria-hidden="true">
-            <div class="orbit-core">${svg('server')}</div>
-            <span class="orbit-dot"></span>
-            <span class="orbit-dot alt"></span>
-            <span class="orbit-label">${running ? 'streaming' : online ? 'booting' : 'standby'}</span>
-          </div>
-        </div>
-      </section>
+      <div class="overview-grid">${overviewStats}</div>
 
-      <div class="stat-grid">
-        <button class="stat stat-link" data-action="open-local" ${running ? '' : 'disabled style="opacity:.7;cursor:default"'}>
-          <div class="stat-head"><span class="stat-label">Web UI</span><span class="stat-icon">${svg('globe')}</span></div>
-          <div class="stat-value text" title="${esc(localUrl)}">${esc(localUrl)}</div>
-          <div class="stat-sub">${running ? 'Open the library in your browser' : 'Available when the server is online'}</div>
-        </button>
-        <div class="stat">
-          <div class="stat-head"><span class="stat-label">Endpoints</span><span class="stat-icon">${svg('link')}</span></div>
-          <div class="stat-value">${urls.length || '—'}</div>
-          <div class="stat-sub">${urls.length ? `${localCount} local · ${lanCount} on your network` : 'Printed in the startup banner'}</div>
+      <section class="server-panel">
+        <div class="server-panel-body">
+          <div class="server-panel-top">
+            <span class="status-pill ${meta.pill}"><span class="dot ${meta.dot}"></span>${esc(meta.label)}</span>
+            <span class="server-version">Atlas Server${snap().installed?.version ? ` v${esc(snap().installed.version)}` : ''}</span>
+          </div>
+          <h2>${esc(headline)}</h2>
+          <p class="server-copy">${esc(copy)}</p>
+          <div class="server-meta">
+            <span class="meta-pill">Port ${esc(settings().port)}</span>
+            <span class="meta-pill">${settings().host === '0.0.0.0' ? 'Local network' : 'This PC only'}</span>
+            ${running ? `<span class="meta-pill is-live"><span class="dot is-running" style="width:5px;height:5px"></span>up ${formatDuration(uptime())}</span>` : ''}
+            ${health.local_media_count ? `<span class="meta-pill">${health.local_media_count} local files</span>` : ''}
+          </div>
+          <div class="server-actions">${serverActions}</div>
         </div>
-        <div class="stat">
-          <div class="stat-head"><span class="stat-label">Library</span><span class="stat-icon">${svg('film')}</span></div>
-          <div class="stat-value">${health.library_count ?? '—'}</div>
-          <div class="stat-sub">${health.provider_count ? `Across ${health.provider_count} providers` : 'Waiting for the server'}</div>
-        </div>
-        <div class="stat">
-          <div class="stat-head"><span class="stat-label">Live TV</span><span class="stat-icon">${svg('tv')}</span></div>
-          <div class="stat-value">${health.live_channels_count ?? '—'}</div>
-          <div class="stat-sub">${health.radio_stations_count ? `${health.radio_stations_count} radio stations` : 'Channels and EPG guide'}</div>
-        </div>
-      </div>
+        <div class="server-links${running ? '' : ' is-idle'}">${serverLinks}</div>
+      </section>
 
       <div class="grid-2">
         <section class="panel">
           <div class="panel-head">
             <div>
               <h2 class="panel-title">${svg('link')}Endpoints</h2>
-              <p class="panel-sub">Harvested live from the server log and /health</p>
+              <p class="panel-sub">Harvested from the startup log and <span class="mono">/health</span></p>
             </div>
-            <button class="panel-link" data-action="view-urls">All ${urls.length || ''} ${svg('chevronRight')}</button>
+            <button class="panel-link" data-action="view-urls">View all ${svg('chevronRight')}</button>
           </div>
           ${
             endpointRows
@@ -1681,28 +1715,28 @@ async function quitApp() {
 
 const WIZARD_STEPS = [
   {
-    title: 'A proper home for Atlas',
-    blurb: 'One click fetches the newest server build, verifies it and starts it. No terminal, no flags to memorise.',
+    title: 'Welcome to Atlas',
+    blurb: 'The launcher installs the newest Atlas Server release, verifies its checksum and starts it for you.',
     perks: ['Newest release, straight from GitHub', 'SHA-256 checksum verified', 'Runs locally on this machine'],
   },
   {
-    title: 'Your library stays yours',
-    blurb: 'Choose where Atlas keeps its database, library and watch history. Media files stay exactly where they are.',
+    title: 'Choose a data folder',
+    blurb: 'Pick where Atlas keeps its database, library and watch history. Your media files stay where they are.',
     perks: ['Survives launcher updates', 'Easy to back up', 'Can live on another drive'],
   },
   {
-    title: 'Reach every screen',
+    title: 'Network access',
     blurb: 'Atlas can serve this computer alone, or every tablet, TV and player on your Wi-Fi.',
     perks: ['Phones and tablets', 'Infuse, VLC, Kodi and Stremio', 'Optional accounts for shared networks'],
   },
   {
-    title: 'Set the vibe',
-    blurb: 'Decide how the launcher and the server behave when you open Atlas.',
+    title: 'Startup behaviour',
+    blurb: 'Choose how the launcher and the server behave when you open Atlas.',
     perks: ['Start the server automatically', 'Open the web UI when ready', 'Keep running in the system tray'],
   },
   {
-    title: 'Ready when you are',
-    blurb: 'The launcher will download the release, verify it and bring the server online.',
+    title: 'Review and install',
+    blurb: 'The launcher downloads the release, verifies its checksum and starts the server.',
     perks: ['Retail release build', 'Live endpoint list', 'Logs saved locally'],
   },
 ];
@@ -1758,21 +1792,8 @@ function renderWizard() {
       <div class="wizard-card">
         <aside class="wizard-aside">
           <div class="wizard-brand">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <defs>
-                  <linearGradient id="wizard-gradient" x1="5" y1="5" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-                    <stop stop-color="#4ef0b5" />
-                    <stop offset="1" stop-color="#38bdf8" />
-                  </linearGradient>
-                </defs>
-                <path d="M16 3.6 27.1 9.8v12.4L16 28.4 4.9 22.2V9.8L16 3.6Z" stroke="url(#wizard-gradient)" stroke-width="1.6" />
-                <circle cx="16" cy="16" r="6.4" stroke="url(#wizard-gradient)" stroke-width="1.3" />
-                <path d="M9.6 16h12.8M16 9.6c3.5 3.7 3.5 9.1 0 12.8M16 9.6c-3.5 3.7-3.5 9.1 0 12.8" stroke="url(#wizard-gradient)" stroke-width="1.05" opacity=".9" />
-                <circle cx="26.2" cy="7.4" r="1.9" fill="#35e0a1" />
-              </svg>
-            </span>
-            <span class="brand-name">ATLAS</span>
+            <img class="wizard-logo" src="./assets/atlas-logo.png" alt="" aria-hidden="true" />
+            <span class="wizard-brand-title">Atlas</span>
           </div>
 
           <span class="wizard-stepnum"><strong>${String(wizard.step + 1).padStart(2, '0')}</strong> / 05</span>
