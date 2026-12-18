@@ -613,7 +613,7 @@ function endpointRow(entry, compact = false) {
     <div class="endpoint-row">
       <span class="endpoint-icon" data-cat="${esc(entry.category)}">${svg(icon)}</span>
       <div class="endpoint-body">
-        <div class="endpoint-name">${esc(entry.label)} <span class="badge badge-${esc(entry.scope)}">${esc(entry.scopeLabel)}</span></div>
+        <div class="endpoint-name">${esc(entry.label)}</div>
         <div class="endpoint-url" title="${esc(entry.url)}">${esc(entry.url)}</div>
       </div>
       <div class="actions">
@@ -781,8 +781,6 @@ function renderUrlRows() {
           <div class="endpoint-body">
             <div class="url-title-row">
               <span class="url-title">${esc(entry.label)}</span>
-              <span class="badge badge-${esc(entry.scope)}">${esc(entry.scopeLabel)}</span>
-              ${entry.source === 'health' ? '<span class="badge">live</span>' : ''}
             </div>
             <div class="url-desc">${esc(entry.description || '')}</div>
             <div class="url-value">${esc(entry.url)}</div>
