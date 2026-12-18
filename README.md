@@ -39,10 +39,9 @@ Download the installer for your platform from [**Releases**](https://github.com/
 | Platform | File |
 | --- | --- |
 | Windows 10/11 (x64) | `Atlas-Launcher-Setup-<version>.exe` — NSIS setup wizard |
-| macOS (Intel + Apple silicon) | `Atlas-Launcher-<version>-<arch>.dmg` |
 | Linux (x64) | `Atlas-Launcher-<version>-x64.AppImage` or `.deb` |
 
-The builds are unsigned. On macOS, right-click the app → **Open** the first time. On Windows, SmartScreen may ask you to confirm the publisher.
+The builds are unsigned. On Windows, SmartScreen may ask you to confirm the publisher.
 
 ### First run
 
@@ -125,7 +124,6 @@ test/                     node:test suites
 
 ```bash
 npm run dist:win      # Windows NSIS setup (Atlas-Launcher-Setup-<version>.exe)
-npm run dist:mac      # DMG + ZIP, x64 and arm64
 npm run dist:linux    # AppImage + deb
 ```
 
@@ -137,7 +135,7 @@ The launcher follows the same tag-driven flow as the server:
 
 1. Bump `version` in `package.json` (and `npm install --package-lock-only` to refresh the lockfile).
 2. Commit and tag with a matching `v` tag, e.g. `git tag v1.0.0 && git push origin main --tags`.
-3. `.github/workflows/release.yml` runs tests, then builds on Windows, macOS and Linux and publishes the installers and update metadata to the GitHub Releases page.
+3. `.github/workflows/release.yml` runs tests, then builds on Windows and Linux and publishes the installers and update metadata to the GitHub Releases page.
 
 `workflow_dispatch` builds the installers without publishing, which is useful for smoke-testing packaging changes.
 

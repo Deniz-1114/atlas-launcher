@@ -47,10 +47,6 @@ jobs:
             label: Windows installer
             command: npm run dist:win
             artifact: atlas-launcher-windows
-          - os: macos-14
-            label: macOS disk image
-            command: npm run dist:mac
-            artifact: atlas-launcher-macos
           - os: ubuntu-latest
             label: Linux packages
             command: npm run dist:linux
@@ -86,8 +82,6 @@ jobs:
           path: |
             release/*.exe
             release/*.exe.blockmap
-            release/*.dmg
-            release/*.dmg.blockmap
             release/*.zip
             release/*.zip.blockmap
             release/*.AppImage
@@ -121,11 +115,9 @@ jobs:
             | Platform | File |
             | --- | --- |
             | Windows 10/11 (x64) | `Atlas-Launcher-Setup-*.exe` — the setup wizard |
-            | macOS (Intel + Apple silicon) | `Atlas-Launcher-*.dmg` |
             | Linux (x64) | `Atlas-Launcher-*.AppImage` or `.deb` |
 
             **Windows:** run the setup wizard, then launch **Atlas Launcher** from the Start menu.
-            **macOS:** open the `.dmg`, drag Atlas Launcher to Applications, then right-click → Open the first time (the build is unsigned).
             **Linux:** `chmod +x Atlas-Launcher-*.AppImage && ./Atlas-Launcher-*.AppImage`.
 
             On first launch the setup wizard downloads the newest `atlas-server` release for your platform, verifies its SHA-256 checksum, starts it, and lists every URL printed in the server log.
