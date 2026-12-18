@@ -47,7 +47,7 @@ jobs:
             label: Windows installer
             command: npm run dist:win
             artifact: atlas-launcher-windows
-          - os: macos-latest
+          - os: macos-14
             label: macOS disk image
             command: npm run dist:mac
             artifact: atlas-launcher-macos
