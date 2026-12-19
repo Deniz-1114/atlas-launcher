@@ -14,6 +14,8 @@ import {
 import { chmod, mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
 import { downloadAsset } from './download.js';
 import {
   goarch,
@@ -23,6 +25,8 @@ import {
   resolveServerDownload,
 } from '../../shared/github-release.js';
 import { UrlCollector, describeUrlEntry, parseLogLine } from '../../shared/logs.js';
+import { securityNeedsProxy } from './config-store.js';
+import { SecurityProxy } from './security-proxy.js';
 
 const MAX_LOG_LINES = 10_000;
 const RELEASE_CACHE_MS = 90_000;
@@ -68,6 +72,18 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      probe.close(() => (port ? resolve(port) : reject(new Error('Could not reserve a local port'))));
+    });
+  });
+}
+
 function localStamp(date = new Date()) {
   const pad = (value) => String(value).padStart(2, '0');
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(
@@ -101,6 +117,8 @@ export class ServerManager extends EventEmitter {
     this.downloading = false;
     this.launcherUpdate = null;
     this.binaryInfo = this.readManifest();
+    this.proxy = new SecurityProxy();
+    this.internalPort = null;
 
     this.state = {
       status: 'idle',
@@ -117,6 +135,7 @@ export class ServerManager extends EventEmitter {
       binaryPath: this.binaryInfo?.path || null,
       binaryVersion: this.binaryInfo?.version || null,
       download: null,
+      proxy: null,
     };
   }
 
@@ -127,8 +146,8 @@ export class ServerManager extends EventEmitter {
   snapshot() {
     return {
       app: { version: this.appVersion },
-      state: { ...this.state },
-      urls: this.collector.list().map(describeUrlEntry),
+      state: { ...this.state, health: this.publicHealth() },
+      urls: this.describeUrls(),
       installed: this.binaryInfo,
       latest: this.releaseCache?.data
         ? {
@@ -144,6 +163,8 @@ export class ServerManager extends EventEmitter {
       updateAvailable: this.hasUpdate(),
       launcherUpdate: this.launcherUpdate,
       localUrl: this.localUrl(),
+      apiAvailable: this.apiAvailable(),
+      proxy: this.proxy.status(),
       logFile: this.paths.serverLogFile,
       logCount: this.logs.length,
       limits: { logLines: MAX_LOG_LINES },
@@ -155,9 +176,90 @@ export class ServerManager extends EventEmitter {
   }
 
   localUrl() {
-    const { port, host } = this.configStore.get();
-    const probeHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
-    return `http://${probeHost}:${port}/`;
+    const settings = this.configStore.get();
+    const probeHost = settings.host === '0.0.0.0' || settings.host === '::' ? '127.0.0.1' : settings.host;
+    const scheme = settings.tlsEnabled ? 'https' : 'http';
+    return `${scheme}://${probeHost}:${settings.port}/`;
+  }
+
+  apiAvailable() {
+    return Boolean(this.child) && ['starting', 'running'].includes(this.state.status);
+  }
+
+  apiBase() {
+    const port = this.internalPort || this.configStore.get().port;
+    return `http://127.0.0.1:${port}`;
+  }
+
+  /** Rewrite an internal server URL to the address players actually use. */
+  externalizeUrl(raw) {
+    const value = String(raw || '');
+    const settings = this.configStore.get();
+    if (!this.internalPort || this.internalPort === settings.port) return value;
+    const scheme = settings.tlsEnabled ? 'https' : 'http';
+    return value
+      .replace(new RegExp(`:${this.internalPort}(?=/|$|\\?)`, 'g'), `:${settings.port}`)
+      .replace(/^http:\/\//i, `${scheme}://`);
+  }
+
+  describeUrls() {
+    const settings = this.configStore.get();
+    const base = this.collector.list().map((entry) => {
+      const described = describeUrlEntry(entry);
+      return { ...described, url: this.externalizeUrl(described.url) };
+    });
+    // With the security proxy the child only knows 127.0.0.1, so the startup
+    // banner never contains LAN addresses. Mirror each loopback endpoint onto
+    // the machine's LAN addresses so phones and TVs still get a usable list.
+    if (!this.internalPort || settings.host !== '0.0.0.0') return base;
+    const addresses = [];
+    for (const entries of Object.values(os.networkInterfaces())) {
+      for (const address of entries || []) {
+        if (address.internal || address.family !== 'IPv4') continue;
+        if (addresses.includes(address.address)) continue;
+        addresses.push(address.address);
+        if (addresses.length >= 4) break;
+      }
+      if (addresses.length >= 4) break;
+    }
+    if (!addresses.length) return base;
+    const extra = [];
+    for (const entry of base) {
+      let parsed;
+      try { parsed = new URL(entry.url); } catch { continue; }
+      if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(parsed.hostname)) continue;
+      for (const ip of addresses) {
+        const clone = new URL(entry.url);
+        clone.hostname = ip;
+        extra.push({
+          ...entry,
+          id: `${entry.id}-lan-${ip}`,
+          url: clone.toString(),
+          scope: 'lan',
+          scopeLabel: 'LAN',
+        });
+      }
+    }
+    return [...base, ...extra];
+  }
+
+  publicHealth() {
+    const health = this.state.health;
+    if (!health) return null;
+    if (!this.internalPort) return health;
+    try {
+      const walk = (value) => {
+        if (typeof value === 'string') return this.externalizeUrl(value);
+        if (Array.isArray(value)) return value.map(walk);
+        if (value && typeof value === 'object') {
+          return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
+        }
+        return value;
+      };
+      return walk(health);
+    } catch {
+      return health;
+    }
   }
 
   hasUpdate() {
@@ -201,7 +303,7 @@ export class ServerManager extends EventEmitter {
     this.collector.ingestLine(parsed.raw);
     if (this.collector.revision !== this.lastUrlsRevision) {
       this.lastUrlsRevision = this.collector.revision;
-      this.emit('urls', this.collector.list().map(describeUrlEntry));
+      this.emit('urls', this.describeUrls());
     }
 
     this.emit('log', entry);
@@ -438,12 +540,12 @@ export class ServerManager extends EventEmitter {
   /* Process lifecycle                                                  */
   /* ------------------------------------------------------------------ */
 
-  buildArgs(settings) {
+  buildArgs(settings, host = settings.host, port = settings.port) {
     const args = [
       '--host',
-      settings.host,
+      host,
       '--port',
-      String(settings.port),
+      String(port),
       '--data-dir',
       settings.dataDir,
     ];
@@ -503,7 +605,41 @@ export class ServerManager extends EventEmitter {
       return this.snapshot();
     }
 
-    const args = this.buildArgs(settings);
+    let launchHost = settings.host;
+    let launchPort = settings.port;
+    this.internalPort = null;
+    if (securityNeedsProxy(settings)) {
+      try {
+        const freePort = await findFreePort();
+        launchHost = '127.0.0.1';
+        launchPort = freePort;
+        this.internalPort = freePort;
+        await this.proxy.start({
+          host: settings.host,
+          port: settings.port,
+          targetHost: '127.0.0.1',
+          targetPort: freePort,
+          settings,
+          certDir: path.join(this.paths.userData, 'certificates'),
+        });
+        this.setState({ proxy: this.proxy.status() });
+        this.appendLine(
+          `[INFO] LAN security proxy listening on ${settings.tlsEnabled ? 'https' : 'http'}://${settings.host}:${settings.port}/`,
+          'launcher',
+        );
+      } catch (error) {
+        this.appendLine(`[FATAL] Could not start the LAN security proxy: ${error.message}`, 'launcher');
+        this.setState({
+          status: 'error',
+          detail: 'Could not start the LAN security proxy',
+          error: error.message,
+          proxy: null,
+        });
+        this.closeLogStream();
+        return this.snapshot();
+      }
+    }
+    const args = this.buildArgs(settings, launchHost, launchPort);
     this.setState({
       status: 'starting',
       detail: 'Waiting for the server to come online',
@@ -550,6 +686,8 @@ export class ServerManager extends EventEmitter {
 
     child.once('error', (error) => {
       this.appendLine(`[FATAL] ${error.message}`, 'launcher');
+      this.proxy.stop().catch(() => {});
+      this.internalPort = null;
       this.setState({
         status: 'error',
         detail: 'The server process could not start',
@@ -597,10 +735,12 @@ export class ServerManager extends EventEmitter {
     const child = this.child;
     this.cancelStart = true;
     this.stopHealthLoop();
+    await this.proxy.stop().catch(() => {});
+    this.internalPort = null;
 
     if (!child || child.exitCode !== null) {
       this.child = null;
-      this.setState({ status: 'idle', detail: 'Server stopped', pid: null, ready: false, health: null });
+      this.setState({ status: 'idle', detail: 'Server stopped', pid: null, ready: false, health: null, proxy: null });
       this.closeLogStream();
       return this.snapshot();
     }
@@ -661,7 +801,7 @@ export class ServerManager extends EventEmitter {
   /* ------------------------------------------------------------------ */
 
   probe(timeout = 1600) {
-    const port = this.configStore.get().port;
+    const port = this.internalPort || this.configStore.get().port;
     return new Promise((resolve) => {
       const request = http.get(
         {
@@ -712,7 +852,7 @@ export class ServerManager extends EventEmitter {
         this.collector.ingestHealth(result.data);
         if (this.collector.revision !== this.lastUrlsRevision) {
           this.lastUrlsRevision = this.collector.revision;
-          this.emit('urls', this.collector.list().map(describeUrlEntry));
+          this.emit('urls', this.describeUrls());
         }
 
         this.setState({

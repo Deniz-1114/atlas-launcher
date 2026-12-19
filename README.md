@@ -31,6 +31,13 @@ It fetches the newest `atlas-server` release for your platform from GitHub, veri
 - **A real setup wizard.** First launch walks through the data folder, network mode, port, accounts and launcher behaviour, then downloads, verifies and starts the server. It is published as the Windows setup executable on the [Releases page](https://github.com/Deniz-1114/atlas-launcher/releases).
 - **Live logs and status.** Colour-coded log console with search, level filters, auto-scroll, export and the on-disk log file. Health polling shows library, provider, channel and radio counts.
 - **Runs like a desktop app.** Start/stop/restart, optional tray mode, open-at-login, auto-start with the launcher, single-instance window, remembered window bounds, and update checks for both the launcher and the server.
+- **Live catalog manager.** A full Live TV & EPG screen: curated free-to-air presets, a country picker for the ~200 iptv-org country playlists, remote or local custom `.m3u` lists (6 MB limit), stream health checks, playlist refresh Off/6/12/24 h, TV-guide regions (TR/AZ/BG/CY) plus custom XMLTV URLs, and per-channel favorite/hide/rename/group/source pinning with bulk cleanup.
+- **Media and radio.** Browse and import local audio/video files, hard-link a whole music/video folder into the library, delete items, open the generated media playlist, switch the Radio Browser catalog country, search stations, play/report clicks, import them, and manage custom stations.
+- **Connected players.** See every client that opened a channel, its IP, platform, request count and streamed bytes, and clear stale history.
+- **LAN security without a server rebuild.** Optional Basic Auth, a password generator, failed-login rate limiting, an IP/CIDR allowlist, an admin token for writes and backups, and HTTPS with a self-signed certificate (fingerprint, SANs, export/import). A small reverse proxy in the launcher fronts the unmodified server; loopback traffic is never challenged.
+- **Discovery and power tools.** mDNS/Zeroconf advertising for the web UI and WebDAV, configurable service name, keep-awake with a battery guard below 15%, and automatic recovery after an unexpected server exit (three attempts with backoff, with counters you can reset).
+- **Share and restore.** QR codes for every endpoint, copy/open actions, and JSON backup export/restore with optional credential transfer.
+- **Looks like Atlas.** Light and dark surfaces with four accent palettes derived from the server's Material 3 interface, English/Turkish UI, `/api/ui-prefs` sync to the web UI, D-pad/keyboard focus navigation, and log category filters (All/Errors/Live+EPG/Auth/Schedule) with copy-visible and `.log` export.
 
 ## Install
 
@@ -80,7 +87,7 @@ Requirements: **Node.js 22+** and npm.
 ```bash
 npm install
 npm start          # launch the Electron app
-npm test           # 28 unit + renderer + process integration tests
+npm test           # 37 unit + renderer + process integration tests
 npm run preview    # browser preview with sample data at http://localhost:4173
 ```
 
@@ -101,6 +108,10 @@ electron/
   lib/download.js         streaming download + SHA-256 verification
   lib/config-store.js     validated, atomic JSON settings
   lib/paths.js            app-data, binary, log and default data locations
+  lib/security-proxy.js   Basic Auth, allowlist, rate limit, admin token, TLS front
+  lib/certificates.js     self-signed certificate generation, import/export
+  lib/server-api.js       loopback JSON client for /live, /media, /radio, /backup
+  lib/mdns.js             Zeroconf advertising for the web UI and WebDAV
 shared/
   logs.js                 log parser, URL extraction/categorisation/dedupe
   github-release.js       release resolution, asset naming, checksum parsing
@@ -118,6 +129,8 @@ test/                     node:test suites
 - release asset selection for Windows/macOS/Linux, inline SHA-256 digests, `SHA256SUMS` fallback and version comparison against mocked GitHub payloads;
 - streamed download with progress, successful verification, checksum mismatch cleanup and HTTP errors;
 - an end-to-end server lifecycle: a fake executable prints the banner, serves `/health`, is detected as online, its URLs are harvested, then it is stopped;
+- the security proxy: Basic Auth parsing, CIDR allowlists, admin-token routing, HTTP forwarding and HTTPS termination with a generated certificate;
+- the new renderer screens: live catalog, country picker, channel search, media/radio tabs, clients, log category filters, appearance accents and the QR fallback;
 - a headless renderer smoke test covering the dashboard, endpoints, filters, logs, settings and all five wizard steps.
 
 ### Packaging locally

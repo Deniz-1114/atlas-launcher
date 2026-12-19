@@ -32,7 +32,7 @@ const userData =
       : '/home/deniz/.config/Atlas Launcher';
 
 const BASE_SETTINGS = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   setupCompleted: true,
   dataDir,
   host: '0.0.0.0',
@@ -45,6 +45,27 @@ const BASE_SETTINGS = {
   autoUpdateServer: true,
   autoLaunch: false,
   closeToTray: false,
+  authEnabled: false,
+  authUsername: 'atlas',
+  authPassword: '',
+  authRateLimit: true,
+  allowlist: '',
+  adminTokenEnabled: false,
+  adminToken: '',
+  tlsEnabled: false,
+  mdnsEnabled: true,
+  mdnsName: 'Atlas Server',
+  themeMode: 'dark',
+  accent: 'coral',
+  language: 'en',
+  keepAwake: true,
+  batteryGuard: true,
+  autoRestartServer: true,
+  radioCountry: 'TR',
+  totalStarts: 37,
+  crashRecoveryCount: 2,
+  lastStartAt: Date.now() - 134_000,
+  lastCrashAt: Date.now() - 4 * 86400_000,
   windowBounds: null,
 };
 
@@ -146,6 +167,125 @@ function makeLogs() {
   });
 }
 
+
+const MOCK_CHANNELS = [
+  ['trt1', 'TRT 1', 'TR · National'],
+  ['trthaber', 'TRT Haber', 'TR · News'],
+  ['trtspor', 'TRT Spor', 'TR · Sports'],
+  ['atv', 'ATV', 'TR · National'],
+  ['showtv', 'Show TV', 'TR · National'],
+  ['star', 'Star TV', 'TR · National'],
+  ['nowtv', 'NOW TV', 'TR · National'],
+  ['tv8', 'TV8', 'TR · National'],
+  ['bnt1', 'BNT 1', 'BG · National'],
+  ['bnt4', 'BNT 4', 'BG · Regional'],
+  ['novatv', 'Nova TV', 'BG · National'],
+  ['btv', 'bTV', 'BG · National'],
+  ['aztv', 'AzTV', 'AZ · National'],
+  ['idmantv', 'İdman TV', 'AZ · Sports'],
+  ['rik1', 'RIK 1', 'CY · National'],
+  ['sigma', 'Sigma TV', 'CY · National'],
+  ['ntv', 'NTV', 'TR · News'],
+  ['cnnturk', 'CNN Türk', 'TR · News'],
+  ['haberturk', 'Habertürk', 'TR · News'],
+  ['trtbelgesel', 'TRT Belgesel', 'TR · Documentary'],
+].map(([id, name, group], index) => ({
+  id,
+  name,
+  group,
+  clean_group: group,
+  favorite: index === 0 || index === 8,
+  hidden: index === 15,
+}));
+
+const MOCK_LIVE = {
+  config: {
+    enabled_builtins: ['freetv_tr', 'freetv_az', 'iptv_org_bg'],
+    include_new_channels: true,
+    auto_refresh_hours: 12,
+    auto_health_check: true,
+    custom_sources: [
+      { id: 'custom-demo', name: 'News overflow', kind: 'url', url: 'https://example.com/news.m3u', enabled: true },
+    ],
+    enabled_epg_regions: ['bg', 'az'],
+    custom_epg_urls: ['https://example.com/cyprus-guide.xml.gz'],
+  },
+  stats: { base_channels: 460, extra_channels: 18, extra_backups: 9, total_channels: 478, active_sources: 3 },
+  presets: [
+    { id: 'freetv_tr', name: 'Free-TV TR', kind: 'builtin', url: 'https://example.com/freetv-tr.m3u8', enabled: true },
+    { id: 'freetv_az', name: 'Free-TV AZ', kind: 'builtin', url: 'https://example.com/freetv-az.m3u8', enabled: true },
+    ...['tr', 'bg', 'az', 'cy', 'de', 'fr', 'it', 'es', 'gb', 'us', 'nl', 'be', 'gr', 'ro', 'rs', 'ua', 'ru', 'pl', 'cz', 'se', 'no', 'dk', 'fi', 'pt', 'at', 'ch', 'ie', 'ca', 'br', 'ar', 'mx', 'in', 'jp', 'kr', 'au', 'nz'].map((code) => ({
+      id: `iptv_org_${code}`,
+      name: `iptv-org ${code.toUpperCase()}`,
+      kind: 'builtin',
+      url: `https://example.com/iptv-org/${code}.m3u`,
+      enabled: code === 'tr',
+    })),
+  ],
+  epg_regions: [
+    { code: 'tr', label: 'Türkiye', auto: true },
+    { code: 'bg', label: 'Bulgaristan', auto: false },
+    { code: 'az', label: 'Azerbaycan', auto: false },
+    { code: 'cy', label: 'Kıbrıs', auto: false },
+  ],
+  epg_status: { channels_matched: 214, total_programmes: 18742, last_refresh_at: Math.floor(Date.now() / 1000) - 5400, sources: 3 },
+  scheduler: { enabled: true, next_run_at: Math.floor(Date.now() / 1000) + 6 * 3600, refresh_hours: 12 },
+  prefs: { total_overrides: 5, hidden_count: 1, favorite_count: 2, renamed_count: 0, pinned_count: 1 },
+};
+
+const MOCK_MEDIA = {
+  items: [
+    { id: 'a1', name: 'Ambient Study.mp3', kind: 'audio', size_bytes: 8_412_331 },
+    { id: 'a2', name: 'Live at the Bosphorus.flac', kind: 'audio', size_bytes: 41_882_112 },
+    { id: 'v1', name: 'Atlas Demo Reel.mp4', kind: 'video', size_bytes: 188_210_004 },
+  ],
+  count: 3,
+  audio_count: 2,
+  video_count: 1,
+  total_bytes: 238_504_447,
+  extra_dir: '/mnt/media/Music',
+  playlist_url: `http://${LAN_IP}:${PORT}/media.m3u`,
+};
+
+const MOCK_RADIO = {
+  stations: [
+    { id: 'r1', name: 'TRT Radyo 1', genre: 'Talk', country: 'TR', codec: 'MP3', enabled: true },
+    { id: 'r2', name: 'Power FM', genre: 'Pop', country: 'TR', codec: 'AAC', enabled: true },
+    { id: 'r3', name: 'Nova Radio', genre: 'Pop', country: 'BG', codec: 'MP3', enabled: true },
+    { id: 'r4', name: 'Radio Cyprus', genre: 'Greek', country: 'CY', codec: 'MP3', enabled: false },
+  ],
+  count: 4,
+  enabled_count: 3,
+  playlist_url: `http://${LAN_IP}:${PORT}/radio.m3u`,
+  catalog: { country: 'TR', station_count: 4820, refreshed_at: Math.floor(Date.now() / 1000) - 7200 },
+};
+
+const MOCK_CLIENTS = {
+  clients: [
+    { client: 'VLC', ip: LAN_IP, platform: 'Desktop', channel_name: 'TRT 1', channel_id: 'trt1', request_count: 41, bytes_streamed: 812_338_112, active: true, last_seen: Math.floor(Date.now() / 1000) },
+    { client: 'Infuse', ip: '192.168.1.40', platform: 'Apple TV', channel_name: 'BNT 1', channel_id: 'bnt1', request_count: 18, bytes_streamed: 402_118_144, active: true, last_seen: Math.floor(Date.now() / 1000) - 4 },
+    { client: 'Kodi', ip: '192.168.1.71', platform: 'Android TV', channel_name: 'TRT Spor', channel_id: 'trtspor', request_count: 7, bytes_streamed: 92_774_400, active: false, last_seen: Math.floor(Date.now() / 1000) - 640 },
+  ],
+  updated_at: Math.floor(Date.now() / 1000),
+};
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function mockLiveResponse() {
+  return {
+    status: 'ok',
+    config: clone(MOCK_LIVE.config),
+    stats: clone(MOCK_LIVE.stats),
+    presets: clone(MOCK_LIVE.presets),
+    epg_regions: clone(MOCK_LIVE.epg_regions),
+    epg_status: clone(MOCK_LIVE.epg_status),
+    scheduler: clone(MOCK_LIVE.scheduler),
+    prefs: clone(MOCK_LIVE.prefs),
+  };
+}
+
 function createPreviewBridge() {
   const collector = new UrlCollector();
   const logs = makeLogs();
@@ -211,6 +351,25 @@ function createPreviewBridge() {
       limits: { logLines: 10_000 },
       settings: { ...settings },
       pendingRestart,
+      network: [
+        { name: 'en0', address: LAN_IP, family: 'IPv4', kind: 'wifi' },
+        { name: 'tailscale0', address: '100.101.102.103', family: 'IPv4', kind: 'tailscale' },
+        { name: 'lo', address: '127.0.0.1', family: 'IPv4', kind: 'localhost' },
+      ],
+      mdns: { active: settings.mdnsEnabled && state.status === 'running', name: settings.mdnsName, type: '_http._tcp', port: settings.port },
+      security: {
+        proxy: { active: settings.authEnabled || settings.tlsEnabled || settings.adminTokenEnabled, host: settings.host, port: settings.port, tls: settings.tlsEnabled, requests: 1284, blocked: 3 },
+        certificate: settings.tlsEnabled
+          ? { exists: true, fingerprint: '5C:8E:91:6A:2F:44:9B:7D:A0:12:38:E4:11:69:C7:52:8D:31:BE:40:52:77:A9:63:04:5F:9E:82:6B:1D:33:AA', subject: 'CN=Atlas Server, O=Atlas', issuer: 'CN=Atlas Server, O=Atlas', validFrom: 'Jan 1 00:00:00 2026 GMT', validTo: 'Jan 1 00:00:00 2036 GMT', expired: false, san: 'DNS:localhost, IP Address:127.0.0.1, IP Address:192.168.1.24', selfSigned: true }
+          : { exists: false },
+      },
+      battery: { percent: 82, charging: false, present: true },
+      stats: {
+        totalStarts: settings.totalStarts,
+        crashRecoveryCount: settings.crashRecoveryCount,
+        lastStartAt: settings.lastStartAt,
+        lastCrashAt: settings.lastCrashAt,
+      },
       platform: {
         os: detectedOs,
         arch: 'x64',
@@ -511,6 +670,164 @@ function createPreviewBridge() {
         return { available: false, error: 'Port 3000 is already in use by another app.' };
       }
       return { available: true };
+    },
+
+    apiRequest: async (path, method = 'GET', body = null) => {
+      const [rawPath, rawQuery = ''] = String(path).split('?');
+      const query = new URLSearchParams(rawQuery);
+      const verb = String(method || 'GET').toUpperCase();
+      if (rawPath === '/live/extra-sources') {
+        if (verb === 'GET') return mockLiveResponse();
+        if (verb === 'PUT') {
+          MOCK_LIVE.config = { ...MOCK_LIVE.config, ...clone(body || {}) };
+          return mockLiveResponse();
+        }
+      }
+      if (rawPath.startsWith('/live/extra-sources/') && verb === 'DELETE') {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        MOCK_LIVE.config.custom_sources = MOCK_LIVE.config.custom_sources.filter((source) => source.id !== id);
+        return { status: 'ok', config: clone(MOCK_LIVE.config) };
+      }
+      if (rawPath === '/live/reload') return { status: 'ok', stats: clone(MOCK_LIVE.stats) };
+      if (rawPath === '/live/health') {
+        return {
+          summary: { total: 478, checked: 472, ok_count: 448, geo_count: 11, dead_count: 13, running: false, last_checked_at: Math.floor(Date.now() / 1000) - 900 },
+          channels: [],
+        };
+      }
+      if (rawPath === '/live/health/check') return { status: 'ok', started: true };
+      if (rawPath === '/live/channels') {
+        const includeHidden = query.get('include_hidden') === '1';
+        return { status: 'ok', channels: clone(MOCK_CHANNELS.filter((channel) => includeHidden || !channel.hidden)) };
+      }
+      if (rawPath.startsWith('/live/sources/')) {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        const channel = MOCK_CHANNELS.find((item) => item.id === id);
+        return {
+          status: 'ok', id, name: channel?.name || id, preferred: '',
+          sources: [
+            { label: 'Primary · iptv-org', url: `https://stream.example/${id}/primary.m3u8`, pinned: false },
+            { label: 'Backup · broadcaster', url: `https://stream.example/${id}/backup.m3u8`, pinned: false },
+          ],
+        };
+      }
+      if (rawPath === '/live/prefs/bulk') {
+        const action = body?.action;
+        for (const channel of MOCK_CHANNELS) {
+          if (action === 'unhide_all') channel.hidden = false;
+          if (action === 'reset_all') { channel.hidden = false; channel.favorite = false; delete channel.custom_name; delete channel.custom_group; }
+          if (action === 'hide_dead' && ['bnt4', 'sigma'].includes(channel.id)) channel.hidden = true;
+          if (action === 'hide_geo' && channel.id === 'aztv') channel.hidden = true;
+        }
+        return { status: 'ok', affected: 1, summary: clone(MOCK_LIVE.prefs) };
+      }
+      if (rawPath.startsWith('/live/prefs/')) {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        const channel = MOCK_CHANNELS.find((item) => item.id === id);
+        if (channel && verb === 'PUT') {
+          Object.assign(channel, clone(body || {}));
+          if (!body?.custom_name) delete channel.custom_name;
+          if (!body?.custom_group) delete channel.custom_group;
+          if (!body?.preferred_source) delete channel.preferred_source;
+        }
+        return { status: 'ok', channel: channel ? clone(channel) : null };
+      }
+      if (rawPath === '/live/epg/refresh') {
+        MOCK_LIVE.epg_status.last_refresh_at = Math.floor(Date.now() / 1000);
+        return { status: 'ok', epg_status: clone(MOCK_LIVE.epg_status) };
+      }
+      if (rawPath === '/media' && verb === 'GET') return clone(MOCK_MEDIA);
+      if (rawPath.startsWith('/media/') && verb === 'DELETE') {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        MOCK_MEDIA.items = MOCK_MEDIA.items.filter((item) => item.id !== id);
+        MOCK_MEDIA.count = MOCK_MEDIA.items.length;
+        return { status: 'ok' };
+      }
+      if (rawPath === '/media/upload') return { status: 'created', item: { id: `m${Date.now()}`, name: 'Imported track.mp3', kind: 'audio', size_bytes: 4_211_002 } };
+      if (rawPath === '/radio' && verb === 'GET') return clone(MOCK_RADIO);
+      if (rawPath === '/radio' && verb === 'POST') {
+        const station = { id: `r${Date.now()}`, enabled: true, ...clone(body || {}) };
+        MOCK_RADIO.stations.unshift(station);
+        MOCK_RADIO.count = MOCK_RADIO.stations.length;
+        MOCK_RADIO.enabled_count = MOCK_RADIO.stations.filter((item) => item.enabled).length;
+        return { status: 'ok', station };
+      }
+      if (rawPath === '/radio/browse') {
+        const term = (query.get('q') || '').toLowerCase();
+        const pool = [
+          { stationuuid: 'rb-1', name: 'BBC Radio 4', country: 'GB', genre: 'Talk', codec: 'AAC', bitrate: 128 },
+          { stationuuid: 'rb-2', name: 'FIP', country: 'FR', genre: 'Eclectic', codec: 'MP3', bitrate: 192 },
+          { stationuuid: 'rb-3', name: 'Radio Paradise', country: 'US', genre: 'Rock', codec: 'AAC', bitrate: 320 },
+          { stationuuid: 'rb-4', name: 'TRT Nağme', country: 'TR', genre: 'Turkish', codec: 'MP3', bitrate: 128 },
+        ];
+        return { stations: pool.filter((item) => !term || item.name.toLowerCase().includes(term)), count: pool.length, query: { q: term, country: 'TR', tag: '' } };
+      }
+      if (rawPath === '/radio/catalog/refresh') {
+        MOCK_RADIO.catalog.refreshed_at = Math.floor(Date.now() / 1000);
+        return { status: 'ok', catalog: clone(MOCK_RADIO.catalog) };
+      }
+      if (rawPath === '/radio/country') {
+        MOCK_RADIO.catalog.country = String(body?.country || 'TR').toUpperCase();
+        return { country: MOCK_RADIO.catalog.country, catalog: clone(MOCK_RADIO.catalog) };
+      }
+      if (rawPath.startsWith('/radio/import/')) {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        const station = { id: `r-${id}`, name: `Station ${id}`, country: 'TR', genre: 'Imported', enabled: true };
+        MOCK_RADIO.stations.unshift(station);
+        return { status: 'created', station };
+      }
+      if (rawPath.startsWith('/radio/') && verb === 'PUT') {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        const station = MOCK_RADIO.stations.find((item) => item.id === id);
+        if (station) Object.assign(station, clone(body || {}));
+        return { status: 'ok', station: station ? clone(station) : null };
+      }
+      if (rawPath.startsWith('/radio/') && verb === 'DELETE') {
+        const id = decodeURIComponent(rawPath.split('/').pop());
+        MOCK_RADIO.stations = MOCK_RADIO.stations.filter((item) => item.id !== id);
+        return { status: 'ok' };
+      }
+      if (rawPath === '/clients') {
+        if (verb === 'POST' && query.get('reset') === '1') MOCK_CLIENTS.clients = [];
+        return { status: 'ok', clients: clone(MOCK_CLIENTS) };
+      }
+      if (rawPath === '/ui-prefs') return { theme: settings.themeMode, palette: settings.accent, lang: settings.language };
+      if (rawPath === '/health') return clone(HEALTH);
+      throw new Error(`Preview mode has no sample data for ${rawPath}.`);
+    },
+    uploadMedia: async () => {
+      MOCK_MEDIA.items.push({ id: `m${Date.now()}`, name: 'Imported track.mp3', kind: 'audio', size_bytes: 5_120_000 });
+      MOCK_MEDIA.audio_count += 1;
+      MOCK_MEDIA.count += 1;
+      return { uploaded: 1 };
+    },
+    importMediaDir: async () => {
+      MOCK_MEDIA.items.push({ id: `m${Date.now()}`, name: 'Linked album track.flac', kind: 'audio', size_bytes: 22_312_004 });
+      MOCK_MEDIA.audio_count += 1;
+      MOCK_MEDIA.count += 1;
+      return { imported: 1, skipped: 0, folder: '/home/deniz/Atlas/media/Imported/Music' };
+    },
+    importPlaylist: async () => {
+      MOCK_LIVE.config.custom_sources.push({ id: `custom-${Date.now()}`, name: 'Imported playlist', kind: 'file', file_name: 'imported.m3u', enabled: true });
+      return { imported: true };
+    },
+    backupExport: async () => ({ saved: true, path: 'atlas-backup.json' }),
+    backupRestore: async () => ({ restored: true }),
+    generateQr: async () => {
+      throw new Error('QR rendering is available in the desktop app.');
+    },
+    certInfo: async () => snapshot().security.certificate,
+    regenerateCert: async () => {
+      settings = { ...settings, tlsEnabled: true };
+      publishState();
+      return snapshot().security.certificate;
+    },
+    exportCert: async () => ({ saved: true, path: 'atlas-server.crt' }),
+    importCert: async () => ({ imported: true, info: snapshot().security.certificate }),
+    resetStats: async () => {
+      settings = { ...settings, totalStarts: 0, crashRecoveryCount: 0, lastStartAt: null, lastCrashAt: null };
+      publishState();
+      return snapshot();
     },
     quit: async () => true,
   };

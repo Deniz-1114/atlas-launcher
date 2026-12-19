@@ -78,3 +78,28 @@ test('tokenizes extra server flags with quotes', () => {
   assert.deepEqual(tokenizeArgs("--name 'two words'"), ['--name', 'two words']);
   assert.deepEqual(tokenizeArgs('   '), []);
 });
+
+test('normalizes security, appearance and recovery settings', () => {
+  const settings = normalizeSettings({
+    themeMode: 'neon',
+    accent: 'magenta',
+    language: 'de',
+    radioCountry: 'bg',
+    allowlist: '192.168.1.0/24, 10.0.0.5',
+    authUsername: '  bad user  ',
+    mdnsName: '  ',
+    autoRestartServer: 'yes',
+    batteryGuard: false,
+  });
+  assert.equal(settings.themeMode, 'dark');
+  assert.equal(settings.accent, 'coral');
+  assert.equal(settings.language, 'en');
+  assert.equal(settings.radioCountry, 'BG');
+  assert.equal(settings.allowlist, '192.168.1.0/24, 10.0.0.5');
+  assert.ok(settings.authUsername.length <= 64);
+  assert.equal(settings.mdnsName, 'Atlas Server');
+  assert.equal(settings.autoRestartServer, true);
+  assert.equal(settings.batteryGuard, false);
+  assert.equal(settings.totalStarts, 0);
+  assert.equal(settings.crashRecoveryCount, 0);
+});

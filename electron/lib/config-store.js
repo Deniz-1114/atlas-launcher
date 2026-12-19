@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const SETTINGS_SCHEMA = 1;
+export const SETTINGS_SCHEMA = 2;
 export const DEFAULT_PORT = 8085;
 export const ALLOWED_HOSTS = ['127.0.0.1', '0.0.0.0'];
 
@@ -20,6 +20,27 @@ export const DEFAULT_SETTINGS = Object.freeze({
   autoLaunch: false,
   closeToTray: false,
   windowBounds: null,
+  authEnabled: false,
+  authUsername: 'atlas',
+  authPassword: '',
+  authRateLimit: true,
+  allowlist: '',
+  adminTokenEnabled: false,
+  adminToken: '',
+  tlsEnabled: false,
+  mdnsEnabled: false,
+  mdnsName: 'Atlas Server',
+  themeMode: 'dark',
+  accent: 'coral',
+  language: 'en',
+  keepAwake: false,
+  batteryGuard: true,
+  autoRestartServer: true,
+  radioCountry: 'TR',
+  totalStarts: 0,
+  crashRecoveryCount: 0,
+  lastStartAt: null,
+  lastCrashAt: null,
 });
 
 function asBoolean(value, fallback) {
@@ -42,6 +63,33 @@ function normalizePublicUrl(value) {
   } catch {
     return '';
   }
+}
+
+function normalizeText(value, max, fallback = '') {
+  return String(value ?? fallback).replace(/[\r\n]+/g, ' ').trim().slice(0, max);
+}
+
+function normalizeSecret(value, max = 128) {
+  return String(value ?? '').replace(/[\r\n]/g, '').slice(0, max);
+}
+
+function normalizeChoice(value, choices, fallback) {
+  return choices.includes(value) ? value : fallback;
+}
+
+function normalizeCounter(value) {
+  const number = Number.parseInt(value, 10);
+  return Number.isInteger(number) && number >= 0 && number < 1_000_000 ? number : 0;
+}
+
+function normalizeAllowlist(value) {
+  return String(value ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 64)
+    .join(', ')
+    .slice(0, 1000);
 }
 
 function normalizeBounds(value) {
@@ -86,6 +134,27 @@ export function normalizeSettings(input, { defaultDataDir = '' } = {}) {
     autoLaunch: asBoolean(source.autoLaunch, DEFAULT_SETTINGS.autoLaunch),
     closeToTray: asBoolean(source.closeToTray, DEFAULT_SETTINGS.closeToTray),
     windowBounds: normalizeBounds(source.windowBounds),
+    authEnabled: asBoolean(source.authEnabled, DEFAULT_SETTINGS.authEnabled),
+    authUsername: normalizeText(source.authUsername, 64, DEFAULT_SETTINGS.authUsername) || 'atlas',
+    authPassword: normalizeSecret(source.authPassword, 128),
+    authRateLimit: asBoolean(source.authRateLimit, DEFAULT_SETTINGS.authRateLimit),
+    allowlist: normalizeAllowlist(source.allowlist),
+    adminTokenEnabled: asBoolean(source.adminTokenEnabled, DEFAULT_SETTINGS.adminTokenEnabled),
+    adminToken: normalizeSecret(source.adminToken, 128),
+    tlsEnabled: asBoolean(source.tlsEnabled, DEFAULT_SETTINGS.tlsEnabled),
+    mdnsEnabled: asBoolean(source.mdnsEnabled, DEFAULT_SETTINGS.mdnsEnabled),
+    mdnsName: normalizeText(source.mdnsName, 63, DEFAULT_SETTINGS.mdnsName) || DEFAULT_SETTINGS.mdnsName,
+    themeMode: normalizeChoice(source.themeMode, ['dark', 'light'], DEFAULT_SETTINGS.themeMode),
+    accent: normalizeChoice(source.accent, ['coral', 'ocean', 'forest', 'violet'], DEFAULT_SETTINGS.accent),
+    language: normalizeChoice(source.language, ['en', 'tr'], DEFAULT_SETTINGS.language),
+    keepAwake: asBoolean(source.keepAwake, DEFAULT_SETTINGS.keepAwake),
+    batteryGuard: asBoolean(source.batteryGuard, DEFAULT_SETTINGS.batteryGuard),
+    autoRestartServer: asBoolean(source.autoRestartServer, DEFAULT_SETTINGS.autoRestartServer),
+    radioCountry: normalizeText(source.radioCountry, 2, DEFAULT_SETTINGS.radioCountry).toUpperCase() || 'TR',
+    totalStarts: normalizeCounter(source.totalStarts),
+    crashRecoveryCount: normalizeCounter(source.crashRecoveryCount),
+    lastStartAt: Number.isFinite(Number(source.lastStartAt)) ? Number(source.lastStartAt) : null,
+    lastCrashAt: Number.isFinite(Number(source.lastCrashAt)) ? Number(source.lastCrashAt) : null,
   };
 }
 
@@ -142,4 +211,16 @@ export class ConfigStore {
     fs.writeFileSync(temp, `${JSON.stringify(this.data, null, 2)}\n`, 'utf8');
     fs.renameSync(temp, this.filePath);
   }
+}
+
+
+/** True when the launcher must proxy the server to add TLS or LAN access control. */
+export function securityNeedsProxy(settings) {
+  if (!settings) return false;
+  return Boolean(
+    settings.tlsEnabled ||
+      settings.authEnabled ||
+      settings.adminTokenEnabled ||
+      String(settings.allowlist || '').trim(),
+  );
 }
