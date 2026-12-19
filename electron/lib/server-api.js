@@ -10,12 +10,24 @@ function ensurePath(raw) {
   return value;
 }
 
+// atlas-server mounts its JSON API under /api, while /health is a root route.
+// Callers use server-relative paths, and already-prefixed paths stay valid so a
+// few direct /api/backup calls cannot turn into /api/api/backup.
+function withApiPrefix(raw) {
+  const value = ensurePath(raw);
+  if (value === '/health' || value.startsWith('/health?')) return value;
+  if (value === '/api' || value.startsWith('/api/')) {
+    return `/api${value.slice(4) || '/'}`;
+  }
+  return `/api${value}`;
+}
+
 function requestOptions(server, apiPath) {
   const base = new URL(server.apiBase());
   return {
     hostname: base.hostname,
     port: Number(base.port),
-    path: ensurePath(apiPath),
+    path: withApiPrefix(apiPath),
     headers: { 'User-Agent': 'Atlas-Launcher', Accept: 'application/json' },
   };
 }

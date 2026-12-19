@@ -754,7 +754,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('api:backupExport', async (_event, options = {}) => {
-    const buffer = await apiDownload(server, '/api/backup?download=1');
+    const buffer = await apiDownload(server, '/backup?download=1');
     let bundle;
     try { bundle = JSON.parse(buffer.toString('utf8')); }
     catch { throw new Error('Atlas returned an invalid backup file.'); }
@@ -807,7 +807,7 @@ function registerIpc() {
       ? bundle.launcher_settings
       : null;
     delete bundle.launcher_settings;
-    const response = await apiRequest(server, '/api/backup/restore', {
+    const response = await apiRequest(server, '/backup/restore', {
       method: 'POST',
       body: bundle,
       timeout: 60_000,
