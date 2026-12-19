@@ -24,6 +24,19 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ESCAPES[char]);
 
+// Electron wraps renderer-invoked IPC failures with a noisy prefix. Keep the
+// server's own message so the UI can explain what actually failed.
+function stripIpcError(message) {
+  return String(message ?? '')
+    .replace(/^Error invoking remote method '[^']+':\s*/, '')
+    .replace(/^Error:\s*/, '');
+}
+
+function errorMessage(error, fallback = 'Something went wrong.') {
+  const raw = typeof error === 'string' ? error : error?.message || '';
+  return stripIpcError(raw) || fallback;
+}
+
 const ICONS = {
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   link: '<path d="M10 13.8a4.2 4.2 0 0 0 6 .2l2.6-2.6a4.2 4.2 0 0 0-6-6L11.2 6.8"/><path d="M14 10.2a4.2 4.2 0 0 0-6-.2l-2.6 2.6a4.2 4.2 0 0 0 6 6l1.4-1.4"/>',
@@ -182,7 +195,7 @@ function toast(message, tone = 'success', timeout = 4200) {
   if (!root) return;
   const node = document.createElement('div');
   node.className = `toast${tone === 'error' ? ' is-error' : tone === 'warn' ? ' is-warn' : ''}`;
-  node.innerHTML = `${svg(tone === 'error' ? 'alert' : tone === 'warn' ? 'alert' : 'check')}<div>${esc(message)}</div>`;
+  node.innerHTML = `${svg(tone === 'error' ? 'alert' : tone === 'warn' ? 'alert' : 'check')}<div>${esc(stripIpcError(message))}</div>`;
   root.appendChild(node);
   setTimeout(() => {
     node.classList.add('is-leaving');
@@ -1226,7 +1239,7 @@ async function clearLogs() {
   try {
     await bridge.clearLogs();
   } catch (error) {
-    toast(error.message || 'Could not clear the log buffer.', 'error');
+    toast(errorMessage(error, 'Could not clear the log buffer.'), 'error');
     return;
   }
 }
@@ -1236,7 +1249,7 @@ async function exportLogs() {
     const result = await bridge.exportLogs();
     if (result?.saved) toast(result.path ? `Log saved to ${result.path}` : 'Log exported');
   } catch (error) {
-    toast(error.message || 'Could not export the log.', 'error');
+    toast(errorMessage(error, 'Could not export the log.'), 'error');
   }
 }
 
@@ -1787,7 +1800,7 @@ async function saveSettings() {
     state.dashboardKey = '';
     toast(result.pendingRestart ? 'Saved — restart the server to apply' : 'Settings saved');
   } catch (error) {
-    toast(error.message || 'Could not save settings.', 'error');
+    toast(errorMessage(error, 'Could not save settings.'), 'error');
   } finally {
     state.saving = false;
   }
@@ -1816,7 +1829,7 @@ async function pickDataDir() {
       markDirty();
     }
   } catch (error) {
-    toast(error.message || 'Could not open the folder picker.', 'error');
+    toast(errorMessage(error, 'Could not open the folder picker.'), 'error');
   }
 }
 
@@ -1854,7 +1867,7 @@ async function startServer() {
     const result = await bridge.startServer();
     if (result) applySnapshot(result);
   } catch (error) {
-    toast(error.message || 'The server could not start.', 'error');
+    toast(errorMessage(error, 'The server could not start.'), 'error');
   } finally {
     state.busy = false;
   }
@@ -1867,7 +1880,7 @@ async function stopServer() {
     const result = await bridge.stopServer();
     if (result) applySnapshot(result);
   } catch (error) {
-    toast(error.message || 'The server could not stop.', 'error');
+    toast(errorMessage(error, 'The server could not stop.'), 'error');
   } finally {
     state.busy = false;
   }
@@ -1879,7 +1892,7 @@ async function restartServer() {
     if (result) applySnapshot(result);
     toast('Restarting Atlas Server…');
   } catch (error) {
-    toast(error.message || 'Restart failed.', 'error');
+    toast(errorMessage(error, 'Restart failed.'), 'error');
   }
 }
 
@@ -1893,7 +1906,7 @@ async function checkForUpdates() {
         : 'Atlas Server is up to date',
     );
   } catch (error) {
-    toast(error.message || 'Could not check for updates.', 'error');
+    toast(errorMessage(error, 'Could not check for updates.'), 'error');
   }
 }
 
@@ -1916,7 +1929,7 @@ async function installUpdate() {
       toast(`Atlas Server ${result?.installed?.version || 'build'} is installed`);
     }
   } catch (error) {
-    toast(error.message || 'Update failed.', 'error');
+    toast(errorMessage(error, 'Update failed.'), 'error');
   }
 }
 
@@ -2559,7 +2572,7 @@ async function runInstall() {
     renderWizard();
   } catch (error) {
     state.wizard.installing = false;
-    state.wizard.error = error.message || 'Setup could not finish.';
+    state.wizard.error = errorMessage(error, 'Setup could not finish.');
     renderWizard();
   }
 }
@@ -2576,7 +2589,7 @@ async function pickWizardDirectory() {
     const input = $('#wiz-dataDir');
     if (input) input.value = dir;
   } catch (error) {
-    toast(error.message || 'Could not open the folder picker.', 'error');
+    toast(errorMessage(error, 'Could not open the folder picker.'), 'error');
   }
 }
 
@@ -2617,7 +2630,7 @@ async function skipSetup() {
     render(true);
     toast('Setup skipped — you can start Atlas whenever you are ready');
   } catch (error) {
-    toast(error.message || 'Could not save your setup.', 'error');
+    toast(errorMessage(error, 'Could not save your setup.'), 'error');
   }
 }
 
@@ -3060,7 +3073,7 @@ async function showQrDialog(url, label = 'Atlas endpoint') {
   } catch (error) {
     openModal(`
       <div class="modal-head"><div><p class="eyebrow">Scan to connect</p><h3>${esc(label)}</h3></div><button class="icon-btn" data-modal-close>${svg('x')}</button></div>
-      <div class="qr-empty">${svg('qr')}<p>${esc(error.message || 'QR rendering is unavailable here.')}</p></div>
+      <div class="qr-empty">${svg('qr')}<p>${esc(errorMessage(error, 'QR rendering is unavailable here.'))}</p></div>
       <code class="qr-url">${esc(url)}</code>
       <div class="modal-actions"><button class="btn" data-copy="${esc(url)}">${svg('copy')}Copy URL</button><button class="btn btn-primary" data-open="${esc(url)}">${svg('external')}Open</button></div>
     `);
@@ -3134,7 +3147,7 @@ async function loadClients() {
     const response = await apiCall('/clients');
     state.clients = response?.clients || response || { clients: [] };
   } catch (error) {
-    state.clients = { clients: [], error: error.message };
+    state.clients = { clients: [], error: errorMessage(error, 'Could not read clients.') };
   } finally {
     state.clientsLoading = false;
     if (state.view === 'clients') paintClients();
@@ -3209,7 +3222,7 @@ function mountStreams(force = false) {
 }
 
 async function safeApi(path) {
-  try { return await apiCall(path); } catch (error) { return { __error: error.message }; }
+  try { return await apiCall(path); } catch (error) { return { __error: errorMessage(error, 'The server request failed.') }; }
 }
 
 async function loadStreams() {
@@ -3647,7 +3660,7 @@ async function handleStreamAction(action, element) {
       toast('Station removed');
     }
   } catch (error) {
-    toast(error.message || 'That catalog action failed.', 'error');
+    toast(errorMessage(error, 'That catalog action failed.'), 'error');
   }
 }
 
@@ -3672,7 +3685,7 @@ async function handleStreamToggle(element) {
       await saveSourcesConfig(config, 'EPG regions updated');
     }
   } catch (error) {
-    toast(error.message || 'Could not save that toggle.', 'error');
+    toast(errorMessage(error, 'Could not save that toggle.'), 'error');
     await loadStreams();
   }
 }
@@ -3717,7 +3730,7 @@ async function handleStreamForm(form) {
       toast('Channel updated');
     }
   } catch (error) {
-    toast(error.message || 'Could not save that change.', 'error');
+    toast(errorMessage(error, 'Could not save that change.'), 'error');
   }
 }
 
@@ -3845,7 +3858,7 @@ async function handleSecurityAction(action, element) {
       toast('Counters reset');
     }
   } catch (error) {
-    toast(error.message || 'That security action failed.', 'error');
+    toast(errorMessage(error, 'That security action failed.'), 'error');
   }
 }
 
@@ -4066,7 +4079,7 @@ async function clearClients() {
     await loadClients();
     toast('Client list cleared');
   } catch (error) {
-    toast(error.message || 'Could not clear the client list.', 'error');
+    toast(errorMessage(error, 'Could not clear the client list.'), 'error');
   }
 }
 
@@ -4243,7 +4256,7 @@ async function init() {
       <div class="empty-state" style="margin-top:12vh">
         <div class="empty-icon">${svg('alert')}</div>
         <h3>The launcher could not start</h3>
-        <p>${esc(error.message || String(error))}</p>
+        <p>${esc(errorMessage(error, String(error)))}</p>
         <button class="btn btn-primary" onclick="location.reload()">Try again</button>
       </div>`;
   }

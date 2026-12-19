@@ -89,7 +89,7 @@ Requirements: **Node.js 22+** and npm.
 ```bash
 npm install
 npm start          # launch the Electron app
-npm test           # 37 unit + renderer + process integration tests
+npm test           # 38 unit + renderer + process integration tests
 npm run preview    # browser preview with sample data at http://localhost:4173
 ```
 
