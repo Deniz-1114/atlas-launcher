@@ -1,7 +1,7 @@
 {
   "name": "atlas-launcher",
   "productName": "Atlas Launcher",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Desktop launcher for Atlas Server: installs the latest release, runs it, and lists every URL from its logs.",
   "author": {
     "name": "Deniz-1114",
@@ -81,7 +81,10 @@
       "synopsis": "Launcher for Atlas Server",
       "artifactName": "Atlas-Launcher-${version}-${arch}.${ext}",
       "maintainer": "Deniz-1114 <Deniz-1114@users.noreply.github.com>"
-    }
+    },
+    "asarUnpack": [
+      "electron/vendor/**/*"
+    ]
   },
   "homepage": "https://github.com/Deniz-1114/atlas-launcher",
   "repository": {
@@ -105,6 +108,7 @@
   "dependencies": {
     "bonjour-service": "^1.4.4",
     "qrcode": "^1.5.4",
-    "selfsigned": "^5.5.0"
+    "selfsigned": "^5.5.0",
+    "tar": "^7.5.24"
   }
 }

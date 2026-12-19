@@ -83,6 +83,13 @@ test('streams, clients, log filters, QR and appearance controls render', async (
     assert.match(clientsText, /TRT 1/);
     assert.match(clientsText, /active now/);
 
+    // Extensions: catalog card and unverified warning
+    window.document.querySelector('[data-view="extensions"]').click();
+    assert.ok(await waitFor(() => window.document.querySelector('.extension-card')), 'extension catalog loads');
+    const extensionText = window.document.querySelector('#extensions-content').textContent;
+    assert.match(extensionText, /TubeHaus/);
+    assert.match(extensionText, /Unverified software/);
+    assert.match(extensionText, /Catalog v13/);
     // Logs: category and level filters are independent
     window.document.querySelector('[data-view="logs"]').click();
     assert.ok(await waitFor(() => window.document.querySelector('#log-categories')));

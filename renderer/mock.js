@@ -521,6 +521,44 @@ function createPreviewBridge() {
 
   startTicker();
 
+  const extensionState = {
+    platform: { os: osMap[detectedOs], arch: 'x64', windowsX64: detectedOs === 'win32' },
+    python: { found: true, version: '3.12.4', command: 'python' },
+    source: { ready: true, commit: 'ea3a4d7834efef94be0f5637da6e3d503af7d19b', downloadedAt: new Date(Date.now() - 3_600_000).toISOString() },
+    catalog: { schemaVersion: '1.0.0', catalogVersion: 13, updatedAt: '2026-12-19T14:48:47Z' },
+    repositoryUrl: 'https://github.com/Deniz-1114/atlas-extensions',
+    error: '',
+    extensions: [{
+      id: 'tubehaus',
+      name: 'TubeHaus Server (native Windows reduced core)',
+      version: '0.2.2',
+      description: 'Installable reduced-core TubeHaus v2.10.0 server for per-user native Windows x64 use. Optional helpers stay disabled and independent review is incomplete.',
+      projectUrl: 'https://github.com/biolend83/tubehaus',
+      license: 'AGPL-3.0',
+      status: 'installable',
+      target: { os: 'windows', architecture: 'x64', support: 'unverified', verification: 'not-run', versions: ['10', '11'] },
+      targetSupported: true,
+      targetVerified: false,
+      trust: { status: 'proposed', reviewers: [] },
+      policy: {
+        enabled: true,
+        acknowledgementRequired: false,
+        confirmationPhrase: null,
+        notes: 'The repository owner authorized this TubeHaus-only unverified reduced-core opt-in. Windows 10/11 support and independent review remain incomplete.',
+      },
+      integrity: true,
+      installEnabled: true,
+      healthUrl: 'http://127.0.0.1:8086/api/p/health',
+      webUrl: 'http://127.0.0.1:8086',
+      installed: null,
+      running: null,
+      updateAvailable: false,
+      error: null,
+    }],
+  };
+  const extensionPayload = () => ({ ok: true, data: clone(extensionState) });
+  const extensionById = (id) => extensionState.extensions.find((item) => item.id === id);
+
   const bridge = {
     preview: true,
     native: false,
@@ -828,6 +866,35 @@ function createPreviewBridge() {
       settings = { ...settings, totalStarts: 0, crashRecoveryCount: 0, lastStartAt: null, lastCrashAt: null };
       publishState();
       return snapshot();
+    },
+    extensions: {
+      status: async () => extensionPayload(),
+      setup: async () => extensionPayload(),
+      install: async ({ id }) => {
+        const item = extensionById(id);
+        if (item) {
+          item.installed = { version: item.version, installedAt: new Date().toISOString(), operation: 'install', mode: 'unverified-owner-opt-in', support: 'unverified', verification: 'not-run', trust: 'proposed' };
+          item.running = null;
+        }
+        return { ok: true, data: { ok: true, installed: item?.installed || null, status: clone(extensionState) } };
+      },
+      start: async ({ id }) => {
+        const item = extensionById(id);
+        if (item) item.running = { status: 'running', pid: 4242, startedAt: new Date().toISOString(), health: { ok: true, checkedAt: new Date().toISOString() }, error: null };
+        return { ok: true, data: { ok: true, status: clone(extensionState) } };
+      },
+      stop: async ({ id }) => {
+        const item = extensionById(id);
+        if (item) item.running = null;
+        return { ok: true, data: { ok: true, status: clone(extensionState) } };
+      },
+      uninstall: async ({ id }) => {
+        const item = extensionById(id);
+        if (item) { item.installed = null; item.running = null; }
+        return { ok: true, data: { ok: true, status: clone(extensionState) } };
+      },
+      logs: async () => ({ ok: true, data: { running: Boolean(extensionById('tubehaus')?.running), lines: [`[${new Date().toISOString()}] Starting tubehaus (0.2.2)`, `[${new Date().toISOString()}] TubeHaus router listening on 127.0.0.1:8086`, `[${new Date().toISOString()}] Health check passed`], files: [] } }),
+      health: async () => ({ ok: true, data: { ok: true, checkedAt: new Date().toISOString() } }),
     },
     quit: async () => true,
   };

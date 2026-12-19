@@ -12,6 +12,10 @@ It fetches the newest `atlas-server` release for your platform from GitHub, veri
 | **Live TV, media and radio management** | **Connected players** |
 | ![Streams screen](docs/streams.jpg) | ![Clients screen](docs/clients.jpg) |
 
+The extension catalog verifies manifest and artifact hashes before installation, shows support and review status truthfully, and supervises the declared loopback-only process group:
+
+![Extension catalog](docs/extensions.jpg)
+
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  ATLAS  Launcher                       ● Server online       │
@@ -36,6 +40,7 @@ It fetches the newest `atlas-server` release for your platform from GitHub, veri
 - **Live catalog manager.** A full Live TV & EPG screen: curated free-to-air presets, a country picker for the ~200 iptv-org country playlists, remote or local custom `.m3u` lists (6 MB limit), stream health checks, playlist refresh Off/6/12/24 h, TV-guide regions (TR/AZ/BG/CY) plus custom XMLTV URLs, and per-channel favorite/hide/rename/group/source pinning with bulk cleanup.
 - **Media and radio.** Browse and import local audio/video files, hard-link a whole music/video folder into the library, delete items, open the generated media playlist, switch the Radio Browser catalog country, search stations, play/report clicks, import them, and manage custom stations.
 - **Connected players.** See every client that opened a channel, its IP, platform, request count and streamed bytes, and clear stale history.
+- **Extensions.** Browse the [Atlas extension catalog](https://github.com/Deniz-1114/atlas-extensions), verify every manifest hash, then install, update, start, stop or uninstall declared external packages. The catalog's fail-closed helper handles verified artifacts, transactional updates, receipts and backups; the launcher supervises health, logs and loopback-only process groups. Extension management currently requires native Windows x64 and 64-bit Python 3.11+ on `PATH`.
 - **LAN security without a server rebuild.** Optional Basic Auth, a password generator, failed-login rate limiting, an IP/CIDR allowlist, an admin token for writes and backups, and HTTPS with a self-signed certificate (fingerprint, SANs, export/import). A small reverse proxy in the launcher fronts the unmodified server; loopback traffic is never challenged.
 - **Discovery and power tools.** mDNS/Zeroconf advertising for the web UI and WebDAV, configurable service name, keep-awake with a battery guard below 15%, and automatic recovery after an unexpected server exit (three attempts with backoff, with counters you can reset).
 - **Share and restore.** QR codes for every endpoint, copy/open actions, and JSON backup export/restore with optional credential transfer.
@@ -84,12 +89,12 @@ The endpoint list survives a crash/stop (from the last run) and is rebuilt on ev
 
 ## Development
 
-Requirements: **Node.js 22+** and npm.
+Requirements: **Node.js 22+** and npm. Extension management additionally requires 64-bit **Python 3.11+** on `PATH` and native **Windows x64** for the packages currently in the catalog.
 
 ```bash
 npm install
 npm start          # launch the Electron app
-npm test           # 38 unit + renderer + process integration tests
+npm test           # 41 unit + renderer + process integration tests
 npm run preview    # browser preview with sample data at http://localhost:4173
 ```
 
@@ -114,6 +119,8 @@ electron/
   lib/certificates.js     self-signed certificate generation, import/export
   lib/server-api.js       loopback JSON client for /live, /media, /radio, /backup
   lib/mdns.js             Zeroconf advertising for the web UI and WebDAV
+  lib/extensions.js       catalog verification, helper lifecycle and process supervision
+  vendor/                 bundled fastjsonschema runtime for the Python helper
 shared/
   logs.js                 log parser, URL extraction/categorisation/dedupe
   github-release.js       release resolution, asset naming, checksum parsing
@@ -132,7 +139,8 @@ test/                     node:test suites
 - streamed download with progress, successful verification, checksum mismatch cleanup and HTTP errors;
 - an end-to-end server lifecycle: a fake executable prints the banner, serves `/health`, is detected as online, its URLs are harvested, then it is stopped;
 - the security proxy: Basic Auth parsing, CIDR allowlists, admin-token routing, HTTP forwarding and HTTPS termination with a generated certificate;
-- the new renderer screens: live catalog, country picker, channel search, media/radio tabs, clients, log category filters, appearance accents and the QR fallback;
+- the new renderer screens: live catalog, country picker, channel search, media/radio tabs, clients, extensions, log category filters, appearance accents and the QR fallback;
+- extension catalog integrity, helper output parsing, loopback health restriction and receipt-bound roots;
 - a headless renderer smoke test covering the dashboard, endpoints, filters, logs, settings and all five wizard steps.
 
 ### Packaging locally

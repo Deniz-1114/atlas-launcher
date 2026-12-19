@@ -23,6 +23,7 @@ import { apiDownload, apiRequest, uploadMediaFile } from './lib/server-api.js';
 import { AtlasMdns } from './lib/mdns.js';
 import { exportCertificate, generateCertificate, importCertificate, readCertificate } from './lib/certificates.js';
 import { parseAllowlist } from './lib/security-proxy.js';
+import { ExtensionManager } from './lib/extensions.js';
 import QRCode from 'qrcode';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -57,6 +58,7 @@ let recoveryTimer = null;
 let recoveryAttempts = 0;
 let recoveryResetTimer = null;
 let lastBattery = null;
+let extensionManager = null;
 
 function readBattery() {
   if (process.platform !== 'linux') return null;
@@ -470,6 +472,7 @@ async function quitSafely() {
       try { powerSaveBlocker.stop(powerBlockerId); } catch {}
       powerBlockerId = null;
     }
+    if (extensionManager) await extensionManager.shutdown();
     if (server) await server.shutdown();
   } catch {
     // Quit regardless.
@@ -544,6 +547,21 @@ function validateSetupPayload(payload) {
     throw new Error('The public URL is not valid.');
   }
   return payload;
+}
+
+async function extensionResult(run) {
+  try {
+    return { ok: true, data: await run() };
+  } catch (error) {
+    return {
+      ok: false,
+      error: {
+        code: error?.code || 'EXTENSION_ERROR',
+        message: error?.message || 'The extension operation failed.',
+        details: error?.details || {},
+      },
+    };
+  }
 }
 
 function registerIpc() {
@@ -933,6 +951,20 @@ function registerIpc() {
     return true;
   });
 
+  ipcMain.handle('extensions:status', () => extensionResult(() => extensionManager.status()));
+  ipcMain.handle('extensions:setup', (_event, options = {}) => extensionResult(() => extensionManager.setup({ force: Boolean(options?.force) })));
+  ipcMain.handle('extensions:install', (_event, payload = {}) => extensionResult(() => extensionManager.install(payload?.id, {
+    confirmation: String(payload?.confirmation || ''),
+    update: payload?.update === undefined ? null : Boolean(payload.update),
+  })));
+  ipcMain.handle('extensions:start', (_event, payload = {}) => extensionResult(() => extensionManager.start(payload?.id, {
+    confirmation: String(payload?.confirmation || ''),
+  })));
+  ipcMain.handle('extensions:stop', (_event, payload = {}) => extensionResult(() => extensionManager.stop(payload?.id)));
+  ipcMain.handle('extensions:uninstall', (_event, payload = {}) => extensionResult(() => extensionManager.uninstall(payload?.id)));
+  ipcMain.handle('extensions:logs', (_event, payload = {}) => extensionResult(() => extensionManager.logs(payload?.id)));
+  ipcMain.handle('extensions:health', (_event, payload = {}) => extensionResult(() => extensionManager.refreshHealth(payload?.id)));
+
   ipcMain.handle('shell:openExternal', (_event, url) => openExternalSafe(url));
   ipcMain.handle('app:quit', () => quitSafely());
   ipcMain.handle('window:minimize', () => {
@@ -992,6 +1024,10 @@ async function bootstrap() {
     }
   }, 15_000).unref?.();
 
+  extensionManager = new ExtensionManager({
+    userData: paths.userData,
+    onChange: () => broadcast('atlas:event', { type: 'extensions' }),
+  });
   server = new ServerManager({
     paths,
     configStore: store,
