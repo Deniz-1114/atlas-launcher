@@ -9,6 +9,8 @@ It fetches the newest `atlas-server` release for your platform from GitHub, veri
 | Endpoints, with copy and open actions | The five-step setup wizard |
 | --- | --- |
 | ![Endpoint list](docs/endpoints.jpg) | ![Network step of the setup wizard](docs/setup-wizard.jpg) |
+| **Live TV, media and radio management** | **Connected players** |
+| ![Streams screen](docs/streams.jpg) | ![Clients screen](docs/clients.jpg) |
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
