@@ -180,6 +180,11 @@ const state = {
   portCheckTimer: null,
   wizardPortTimer: null,
   lastRenderedLogs: [],
+  extensions: null,
+  extensionsLoading: false,
+  extensionsError: '',
+  extensionBusy: '',
+  extensionLog: null,
 };
 
 let renderFrame = null;
@@ -320,6 +325,7 @@ function render(force = false) {
   else if (state.view === 'logs') mountLogs(force);
   else if (state.view === 'streams') mountStreams(force);
   else if (state.view === 'clients') mountClients(force);
+  else if (state.view === 'extensions') mountExtensions(force);
   else if (state.view === 'settings') mountSettings(force);
 
   if (state.wizard) paintWizardProgress();
@@ -2671,6 +2677,65 @@ state.clientsLoading = false;
 state.radioBusy = false;
 
 const TR_TEXT = {
+  Extensions: 'Uzantılar',
+  EXTENSIONS: 'UZANTILAR',
+  'Install and supervise optional external apps from the Atlas extension catalog.':
+    'Atlas uzantı kataloğundan isteğe bağlı harici uygulamaları kurun ve yönetin.',
+  Repository: 'Depo',
+  'Refresh catalog': 'Kataloğu yenile',
+  'Reading the extension catalog…': 'Uzantı kataloğu okunuyor…',
+  Running: 'Çalışıyor',
+  'Starting…': 'Başlatılıyor…',
+  Installed: 'Kurulu',
+  'Not installed': 'Kurulu değil',
+  'Not available for': 'Şunun için kullanılamaz:',
+  Supported: 'Destekleniyor',
+  'Unverified software': 'Doğrulanmamış yazılım',
+  'This extension has not completed independent review or clean-machine acceptance. Its publisher warns that support is not claimed. Only install it if you understand and accept that risk.':
+    'Bu uzantı bağımsız incelemeyi veya temiz makine kabulünü tamamlamadı. Yayıncısı destek iddia etmediğini belirtiyor. Riski anlıyor ve kabul ediyorsanız kurun.',
+  'Extensions are unavailable': 'Uzantılar kullanılamıyor',
+  'Try again': 'Tekrar dene',
+  'Python 3.11+ not found': 'Python 3.11+ bulunamadı',
+  Catalog: 'Katalog',
+  'Catalog not downloaded': 'Katalog indirilmedi',
+  'catalog extensions': 'katalog uzantısı',
+  installed: 'kurulu',
+  running: 'çalışıyor',
+  'Python helper': 'Python yardımcısı',
+  updated: 'güncellendi',
+  'Set up extension support': 'Uzantı desteğini hazırla',
+  'The launcher downloads the reviewed Atlas extension catalog and runs its small Python validation helper. Nothing is installed or started until you choose an extension.':
+    'Başlatıcı, incelenen Atlas uzantı kataloğunu ve küçük doğrulama yardımcısını indirir. Bir uzantı seçene kadar hiçbir şey kurulmaz veya başlatılmaz.',
+  'Required: 64-bit Python 3.11 or newer on PATH.': 'Gerekli: PATH üzerinde 64 bit Python 3.11 veya üzeri.',
+  'Currently only extensions that declare native Windows x64 support can be installed.':
+    'Şu anda yalnızca yerel Windows x64 desteği bildiren uzantılar kurulabilir.',
+  'The exact catalog, manifest hashes and every artifact are verified before installation.':
+    'Kurulumdan önce katalog, manifest özetleri ve her yapıt doğrulanır.',
+  'Download extension catalog': 'Uzantı kataloğunu indir',
+  'Get Python': 'Python edin',
+  'Python is required': 'Python gerekli',
+  Recheck: 'Yeniden denetle',
+  'The catalog is visible here, but the current extension packages target native Windows x64. Running and installing are disabled on this platform.':
+    'Katalog burada görünür, ancak mevcut uzantı paketleri yerel Windows x64 içindir. Bu platformda kurulum ve çalıştırma devre dışıdır.',
+  'Catalog warning': 'Katalog uyarısı',
+  'Update to': 'Şuna güncelle:',
+  Install: 'Kur',
+  'Working…': 'Çalışıyor…',
+  'external project': 'harici proje',
+  Trust: 'Güven',
+  Healthy: 'Sağlıklı',
+  Unhealthy: 'Sağlıksız',
+  'Manifest check failed': 'Manifest denetimi başarısız',
+  Uninstall: 'Kaldır',
+  Diagnostics: 'Tanılama',
+  logs: 'kayıtları',
+  'No extensions found': 'Uzantı bulunamadı',
+  'The catalog is empty or could not be read.': 'Katalog boş veya okunamadı.',
+  'Acknowledgement phrase': 'Onay ifadesi',
+  'This package remains unverified. Type the exact acknowledgement phrase from its manifest to continue.':
+    'Bu paket doğrulanmamış durumda. Devam etmek için manifestindeki onay ifadesini aynen yazın.',
+  Continue: 'Devam',
+  'Download the extension catalog first.': 'Önce uzantı kataloğunu indirin.',
   Overview: 'Genel Bakış',
   Endpoints: 'Adresler',
   Streams: 'Akışlar',
@@ -3197,6 +3262,302 @@ function paintClients() {
     ${active.length ? `<section class="panel manage-panel"><div class="panel-head"><div><h2 class="panel-title">Connected now</h2></div></div><div class="client-list">${active.map(row).join('')}</div></section>` : ''}
     <section class="panel manage-panel"><div class="panel-head"><div><h2 class="panel-title">Recent connections</h2><p class="panel-sub">Kept for 30 minutes after a player disconnects.</p></div></div>
     <div class="client-list">${recent.length ? recent.map(row).join('') : '<p class="manage-muted">No recent connections.</p>'}</div></section>`;
+}
+
+/* --- Extensions -------------------------------------------------------- */
+
+function mountExtensions(force = false) {
+  if (force || state.mountedView !== 'extensions') {
+    state.mountedView = 'extensions';
+    $('#main').innerHTML = `
+      <section class="view" id="extensions-view">
+        <div class="view-head">
+          <div><p class="eyebrow">${t('EXTENSIONS')}</p><h1>${t('Extensions')}</h1>
+          <p class="sub">${t('Install and supervise optional external apps from the Atlas extension catalog.')}</p></div>
+          <div class="head-actions">
+            <button class="btn" data-action="extensions-open-repo">${svg('external')}${t('Repository')}</button>
+            <button class="btn btn-primary" data-action="extensions-refresh">${svg('refresh')}${t('Refresh catalog')}</button>
+          </div>
+        </div>
+        <div id="extensions-content"><div class="manage-loading"><span class="spinner"></span>${t('Reading the extension catalog…')}</div></div>
+      </section>`;
+  }
+  if (!state.extensions && !state.extensionsLoading) loadExtensions();
+  else paintExtensions();
+}
+
+async function loadExtensions({ setup = false, force = false } = {}) {
+  if (!bridge.extensions) {
+    state.extensionsError = 'This build does not expose the extension manager.';
+    paintExtensions();
+    return;
+  }
+  state.extensionsLoading = true;
+  state.extensionsError = '';
+  paintExtensions();
+  try {
+    const response = setup
+      ? await bridge.extensions.setup({ force })
+      : await bridge.extensions.status();
+    if (!response?.ok) {
+      state.extensionsError = response?.error?.message || 'The extension catalog could not be read.';
+    } else {
+      state.extensions = response.data;
+    }
+  } catch (error) {
+    state.extensionsError = errorMessage(error, 'The extension catalog could not be read.');
+  } finally {
+    state.extensionsLoading = false;
+    if (state.view === 'extensions') paintExtensions();
+  }
+}
+
+function extensionBadge(ext) {
+  if (ext.running?.status === 'running') return `<span class="extension-badge is-running">${t('Running')}</span>`;
+  if (ext.running?.status === 'starting') return `<span class="extension-badge is-running">${t('Starting…')}</span>`;
+  if (ext.installed) return `<span class="extension-badge is-installed">${t('Installed')}</span>`;
+  return `<span class="extension-badge">${t('Not installed')}</span>`;
+}
+
+function extensionSupportText(ext, data) {
+  const platform = data?.platform || {};
+  if (!ext.target) return `${t('Not available for')} ${platform.os || 'this platform'} ${platform.arch || ''}`.trim();
+  const support = ext.target.support || 'unknown';
+  const verification = ext.target.verification || 'unknown';
+  if (ext.targetVerified) return `${t('Supported')} · ${verification}`;
+  return `${support} · ${verification}`;
+}
+
+function extensionPolicyWarning(ext) {
+  if (ext.targetVerified) return '';
+  return `<div class="extension-warning">${svg('alert')}
+    <div><strong>${t('Unverified software')}</strong>
+    <p>${t('This extension has not completed independent review or clean-machine acceptance. Its publisher warns that support is not claimed. Only install it if you understand and accept that risk.')}</p>
+    ${ext.policy?.notes ? `<p class="extension-note">${esc(ext.policy.notes)}</p>` : ''}</div></div>`;
+}
+
+function paintExtensions() {
+  const root = $('#extensions-content');
+  if (!root) return;
+  if (state.extensionsLoading && !state.extensions) {
+    root.innerHTML = `<div class="manage-loading"><span class="spinner"></span>${t('Reading the extension catalog…')}</div>`;
+    return;
+  }
+  if (state.extensionsError && !state.extensions) {
+    root.innerHTML = `<div class="empty-state"><div class="empty-icon">${svg('alert')}</div><h3>${t('Extensions are unavailable')}</h3><p>${esc(state.extensionsError)}</p>
+      <button class="btn btn-primary" data-action="extensions-setup">${svg('download')}${t('Try again')}</button></div>`;
+    return;
+  }
+  const data = state.extensions || {};
+  const source = data.source || {};
+  const python = data.python || {};
+  const platform = data.platform || {};
+  const extensions = data.extensions || [];
+  const installed = extensions.filter((ext) => ext.installed).length;
+  const running = extensions.filter((ext) => ext.running?.status === 'running').length;
+  const pythonLabel = python.found ? `Python ${python.version}` : t('Python 3.11+ not found');
+  const sourceLabel = source.ready
+    ? `${t('Catalog')} ${data.catalog?.catalogVersion ? `v${data.catalog.catalogVersion}` : ''}${source.commit ? ` · ${source.commit.slice(0, 8)}` : ''}`
+    : t('Catalog not downloaded');
+  let html = `
+    <div class="manage-stats extension-stats">
+      <div class="manage-stat"><strong>${extensions.length}</strong><span>${t('catalog extensions')}</span></div>
+      <div class="manage-stat"><strong>${installed}</strong><span>${t('installed')}</span></div>
+      <div class="manage-stat"><strong>${running}</strong><span>${t('running')}</span></div>
+      <div class="manage-stat"><strong class="${python.found ? '' : 'is-warn'}">${python.found ? esc(python.version) : '—'}</strong><span>${t('Python helper')}</span></div>
+    </div>
+    <div class="extension-sourcebar"><span class="extension-source-dot ${source.ready ? 'is-on' : ''}"></span>
+      <span>${esc(sourceLabel)}</span><span class="extension-sep">·</span><span>${esc(pythonLabel)}</span>
+      ${source.downloadedAt ? `<span class="extension-sep">·</span><span>${t('updated')} ${esc(timeAgo(source.downloadedAt))}</span>` : ''}
+      <span class="extension-platform">${esc(platform.os || '')} ${esc(platform.arch || '')}</span>
+    </div>`;
+
+  if (!source.ready) {
+    html += `<section class="panel manage-panel extension-setup">
+      <div class="extension-setup-icon">${svg('package')}</div>
+      <div>
+        <h2>${t('Set up extension support')}</h2>
+        <p>${t('The launcher downloads the reviewed Atlas extension catalog and runs its small Python validation helper. Nothing is installed or started until you choose an extension.')}</p>
+        <ul class="extension-requirements">
+          <li>${t('Required: 64-bit Python 3.11 or newer on PATH.')}</li>
+          <li>${t('Currently only extensions that declare native Windows x64 support can be installed.')}</li>
+          <li>${t('The exact catalog, manifest hashes and every artifact are verified before installation.')}</li>
+        </ul>
+        <div class="head-actions"><button class="btn btn-primary" data-action="extensions-setup">${svg('download')}${t('Download extension catalog')}</button>
+        ${!python.found ? `<button class="btn" data-action="extensions-python">${svg('external')}${t('Get Python')}</button>` : ''}</div>
+      </div>
+    </section>`;
+  } else if (!python.found) {
+    html += `<div class="extension-warning">${svg('alert')}<div><strong>${t('Python is required')}</strong><p>${esc(python.error || 'Python 3.11 or newer was not found on PATH.')}</p>
+      <div class="head-actions"><button class="btn btn-sm" data-action="extensions-python">${svg('external')}${t('Get Python')}</button><button class="btn btn-sm" data-action="extensions-setup">${svg('refresh')}${t('Recheck')}</button></div></div></div>`;
+  }
+
+  if (!platform.windowsX64) {
+    html += `<div class="extension-info">${svg('info')}<span>${t('The catalog is visible here, but the current extension packages target native Windows x64. Running and installing are disabled on this platform.')}</span></div>`;
+  }
+
+  if (state.extensionsError) {
+    html += `<div class="extension-warning">${svg('alert')}<div><strong>${t('Catalog warning')}</strong><p>${esc(state.extensionsError)}</p></div></div>`;
+  }
+
+  html += extensions.length ? extensions.map((ext) => {
+    const busy = state.extensionBusy === ext.id;
+    const supportedTarget = Boolean(ext.target) && ext.targetSupported;
+    const canAct = source.ready && python.found && platform.windowsX64 && supportedTarget && ext.integrity && ext.installEnabled && ext.status === 'installable';
+    const runningNow = ext.running?.status === 'running' || ext.running?.status === 'starting';
+    const action = ext.installed ? (ext.updateAvailable ? 'update' : '') : 'install';
+    const actionLabel = busy ? t('Working…') : action === 'update' ? `${t('Update to')} ${esc(ext.version)}` : t('Install');
+    const installDisabled = !canAct || ext.error || busy || runningNow;
+    return `<section class="panel extension-card ${runningNow ? 'is-running' : ''}">
+      <div class="extension-head">
+        <div class="extension-icon">${svg('package')}</div>
+        <div class="extension-title"><h2>${esc(ext.name)}</h2><p>${esc(ext.version)}${ext.license ? ` · ${esc(ext.license)}` : ''}${ext.projectUrl ? ` · ${t('external project')}` : ''}</p></div>
+        ${extensionBadge(ext)}
+      </div>
+      <p class="extension-description">${esc(ext.description)}</p>
+      <div class="extension-meta">
+        <span class="extension-chip">${esc(extensionSupportText(ext, data))}</span>
+        ${ext.trust?.status ? `<span class="extension-chip">${t('Trust')}: ${esc(ext.trust.status)}</span>` : ''}
+        ${ext.running?.health ? `<span class="extension-chip ${ext.running.health.ok ? 'is-ok' : 'is-bad'}">${ext.running.health.ok ? t('Healthy') : t('Unhealthy')}</span>` : ''}
+        ${ext.error ? `<span class="extension-chip is-bad">${esc(ext.error)}</span>` : ''}
+      </div>
+      ${ext.installed ? `<div class="extension-installed">${t('Installed')} ${esc(ext.installed.version || '')}${ext.installed.installedAt ? ` · ${esc(timeAgo(ext.installed.installedAt))}` : ''}${ext.installed.mode ? ` · ${esc(ext.installed.mode)}` : ''}</div>` : ''}
+      ${!ext.integrity ? `<div class="extension-warning is-compact">${svg('alert')}<div><strong>${t('Manifest check failed')}</strong><p>${esc(ext.error || 'The manifest does not match the catalog hash.')}</p></div></div>` : extensionPolicyWarning(ext)}
+      ${!ext.target ? `<p class="extension-blocked">${esc(extensionSupportText(ext, data))}</p>` : ''}
+      <div class="head-actions extension-actions">
+        ${action ? `<button class="btn btn-primary" data-extension-action="${action}" data-id="${esc(ext.id)}" ${installDisabled ? 'disabled' : ''}>${busy ? svg('refresh') : svg('download')}${actionLabel}</button>` : ''}
+        ${ext.installed ? (runningNow
+          ? `<button class="btn" data-extension-action="stop" data-id="${esc(ext.id)}" ${busy ? 'disabled' : ''}>${svg('stop')}${t('Stop')}</button>`
+          : `<button class="btn" data-extension-action="start" data-id="${esc(ext.id)}" ${!canAct || busy ? 'disabled' : ''}>${svg('play')}${t('Start')}</button>`) : ''}
+        ${runningNow && ext.webUrl ? `<button class="btn" data-extension-action="open" data-url="${esc(ext.webUrl)}">${svg('external')}${t('Open')}</button>` : ''}
+        ${ext.installed ? `<button class="btn" data-extension-action="logs" data-id="${esc(ext.id)}">${svg('list')}${t('Logs')}</button>` : ''}
+        ${ext.installed ? `<button class="btn btn-danger" data-extension-action="uninstall" data-id="${esc(ext.id)}" ${busy ? 'disabled' : ''}>${svg('trash')}${t('Uninstall')}</button>` : ''}
+      </div>
+    </section>`;
+  }).join('') : `<div class="empty-state"><div class="empty-icon">${svg('package')}</div><h3>${t('No extensions found')}</h3><p>${t('The catalog is empty or could not be read.')}</p></div>`;
+  root.innerHTML = html;
+}
+
+async function promptExtensionPhrase(ext) {
+  const phrase = ext.policy?.confirmationPhrase || '';
+  return new Promise((resolve) => {
+    const close = openModal(`
+      <div class="modal-head"><div><p class="eyebrow">${t('Unverified software')}</p><h3>${esc(ext.name)}</h3></div><button class="icon-btn" data-modal-close>${svg('x')}</button></div>
+      <p>${t('This package remains unverified. Type the exact acknowledgement phrase from its manifest to continue.')}</p>
+      <div class="field"><label for="extension-phrase">${t('Acknowledgement phrase')}</label><input id="extension-phrase" class="input" autocomplete="off" spellcheck="false"></div>
+      <div class="modal-actions"><button class="btn" data-modal-close type="button">${t('Cancel')}</button><button class="btn btn-primary" data-extension-confirm type="button">${t('Continue')}</button></div>`);
+    const finish = (value) => { close(); resolve(value); };
+    const input = $('#extension-phrase');
+    const confirm = $('[data-extension-confirm]');
+    const check = () => { confirm.disabled = input.value !== phrase; };
+    input.addEventListener('input', check);
+    check();
+    confirm.addEventListener('click', () => { if (input.value === phrase) finish(input.value); });
+    setTimeout(() => input.focus(), 30);
+  });
+}
+
+async function installExtension(ext) {
+  if (state.extensionBusy) return;
+  const required = ext.policy?.acknowledgementRequired;
+  let confirmation = '';
+  if (required) {
+    confirmation = await promptExtensionPhrase(ext);
+    if (!confirmation) return;
+  } else {
+    const notes = ext.policy?.notes ? `\n\n${ext.policy.notes}` : '';
+    const ok = await confirmDialog({
+      title: `Install ${ext.name}?`,
+      message: `${ext.name} is marked unverified. Installation downloads and verifies every payload, but independent review and clean-machine acceptance have not run.${notes}`,
+      confirmLabel: 'Install unverified extension',
+    });
+    if (!ok) return;
+  }
+  await runExtensionTask(
+    ext.id,
+    () => bridge.extensions.install({ id: ext.id, confirmation }),
+    `${ext.name} installed`,
+    (phrase) => bridge.extensions.install({ id: ext.id, confirmation: phrase }),
+  );
+}
+
+async function runExtensionTask(id, operation, successMessage, retryWithPhrase = null) {
+  state.extensionBusy = id;
+  paintExtensions();
+  try {
+    const response = await operation();
+    if (!response?.ok) {
+      const message = response?.error?.message || 'The extension operation failed.';
+      if (response?.error?.code === 'ACK_REQUIRED' && retryWithPhrase) {
+        const ext = state.extensions?.extensions?.find((item) => item.id === id);
+        const phrase = ext ? await promptExtensionPhrase(ext) : '';
+        if (phrase) {
+          state.extensionBusy = '';
+          await runExtensionTask(id, () => retryWithPhrase(phrase), successMessage, retryWithPhrase);
+          return;
+        }
+      }
+      toast(message, 'error');
+      return;
+    }
+    if (response.data?.status?.extensions) state.extensions = response.data.status;
+    else await loadExtensions();
+    toast(successMessage);
+  } catch (error) {
+    toast(errorMessage(error, 'The extension operation failed.'), 'error');
+  } finally {
+    state.extensionBusy = '';
+    if (state.view === 'extensions') paintExtensions();
+  }
+}
+
+async function handleExtensionAction(action, element) {
+  const id = element.dataset.id || '';
+  const ext = state.extensions?.extensions?.find((item) => item.id === id);
+  if (action === 'open') {
+    if (element.dataset.url) openUrl(element.dataset.url);
+    return;
+  }
+  if (action === 'install') { if (ext) installExtension(ext); return; }
+  if (action === 'update') { if (ext) installExtension(ext); return; }
+  if (action === 'start') {
+    let confirmation = '';
+    if (ext?.policy?.acknowledgementRequired) {
+      confirmation = await promptExtensionPhrase(ext);
+      if (!confirmation) return;
+    }
+    await runExtensionTask(
+      id,
+      () => bridge.extensions.start({ id, confirmation }),
+      `${ext?.name || 'Extension'} started`,
+      (phrase) => bridge.extensions.start({ id, confirmation: phrase }),
+    );
+    return;
+  }
+  if (action === 'stop') {
+    await runExtensionTask(id, () => bridge.extensions.stop({ id }), `${ext?.name || 'Extension'} stopped`);
+    return;
+  }
+  if (action === 'uninstall') {
+    const ok = await confirmDialog({
+      title: `Uninstall ${ext?.name || 'extension'}?`,
+      message: 'The program files are removed. User data, cache and logs are preserved by default.',
+      confirmLabel: 'Uninstall',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await runExtensionTask(id, () => bridge.extensions.uninstall({ id }), `${ext?.name || 'Extension'} uninstalled`);
+    return;
+  }
+  if (action === 'logs') {
+    const response = await bridge.extensions.logs({ id });
+    if (!response?.ok) { toast(response?.error?.message || 'Could not read extension logs.', 'error'); return; }
+    const lines = (response.data?.lines || []).join('');
+    const files = (response.data?.files || []).map((file) => `${file.name}\n${file.text}`).join('\n\n');
+    openModal(`<div class="modal-head"><div><p class="eyebrow">${t('Diagnostics')}</p><h3>${esc(ext?.name || 'Extension')} ${t('logs')}</h3></div><button class="icon-btn" data-modal-close>${svg('x')}</button></div>
+      <pre class="extension-log">${esc(lines || files || 'No logs yet.')}</pre>
+      <div class="modal-actions"><button class="btn" data-modal-close type="button">${t('Close')}</button></div>`, { wide: true });
+  }
 }
 
 /* --- Streams ------------------------------------------------------------ */
@@ -3917,6 +4278,13 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  const extensionEl = event.target.closest('[data-extension-action]');
+  if (extensionEl) {
+    event.preventDefault();
+    handleExtensionAction(extensionEl.dataset.extensionAction, extensionEl);
+    return;
+  }
+
   const actionEl = event.target.closest('[data-action]');
   if (actionEl) {
     const action = actionEl.dataset.action;
@@ -4018,6 +4386,18 @@ document.addEventListener('click', async (event) => {
         break;
       case 'view-streams':
         switchView('streams');
+        break;
+      case 'extensions-setup':
+        loadExtensions({ setup: true, force: false });
+        break;
+      case 'extensions-refresh':
+        loadExtensions({ setup: true, force: true });
+        break;
+      case 'extensions-open-repo':
+        openUrl(state.extensions?.repositoryUrl || 'https://github.com/Deniz-1114/atlas-extensions');
+        break;
+      case 'extensions-python':
+        openUrl('https://www.python.org/downloads/windows/');
         break;
       case 'toggle-theme': {
         state.draft.themeMode = (state.draft.themeMode === 'light' ? 'dark' : 'light');
@@ -4235,6 +4615,10 @@ async function init() {
         scheduleRender();
       } else if (event.type === 'ready') {
         scheduleRender();
+      } else if (event.type === 'extensions') {
+        if (state.view === 'extensions' && !state.extensionsLoading && !state.extensionBusy) {
+          loadExtensions();
+        }
       }
     });
 
