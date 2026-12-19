@@ -1,7 +1,7 @@
 {
   "name": "atlas-launcher",
   "productName": "Atlas Launcher",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Desktop launcher for Atlas Server: installs the latest release, runs it, and lists every URL from its logs.",
   "author": {
     "name": "Deniz-1114",

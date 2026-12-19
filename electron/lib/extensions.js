@@ -633,12 +633,16 @@ export class ExtensionManager {
       error: null,
     };
     this.processes.set(id, run);
+    run.healthTimer = setInterval(() => {
+      if (run.status === 'running') this.refreshHealth(id).catch(() => {});
+    }, 30_000);
     this.appendRunLog(run, `Starting ${id} (${entry.version})`);
     return new Promise((resolve, reject) => {
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
+        clearInterval(run.healthTimer);
         try { child.kill(); } catch {}
         run.status = 'failed';
         run.error = 'Timed out waiting for the extension health check.';
@@ -679,6 +683,7 @@ export class ExtensionManager {
         for (const line of lines) this.appendRunLog(run, line);
       });
       child.once('error', (error) => {
+        clearInterval(run.healthTimer);
         run.status = 'failed';
         run.error = error.message;
         if (!settled) {
@@ -690,6 +695,7 @@ export class ExtensionManager {
       });
       child.once('exit', (code) => {
         clearTimeout(timer);
+        clearInterval(run.healthTimer);
         const wasRunning = run.status === 'running';
         run.status = code === 0 ? 'stopped' : 'failed';
         if (code !== 0) run.error = run.error || `The extension process exited with code ${code}.`;
@@ -735,6 +741,7 @@ export class ExtensionManager {
     const run = this.processes.get(id);
     if (!run) return { ok: true, alreadyStopped: true };
     const child = run.child;
+    clearInterval(run.healthTimer);
     run.status = 'stopping';
     this.emitChange();
     await new Promise((resolve) => {
